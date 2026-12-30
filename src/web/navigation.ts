@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export const sections = ['procedures', 'actions', 'hardware', 'cockpit', 'settings'] as const
 export type Section = (typeof sections)[number]
-export type Route = { section: Section; aircraftId?: string; view?: 'axes'; actionId?: string; controlId?: string; editId?: string }
+export type Route = { section: Section; aircraftId?: string; view?: 'axes'; actionId?: string; controlId?: string; editId?: string; procedureId?: string; stepId?: string; entryId?: string }
 
 /** The address holds each tab's view, so a reloaded or discarded tab returns to it. */
 export function parseRoute(hash: string): Route | undefined {
@@ -16,11 +16,14 @@ export function parseRoute(hash: string): Route | undefined {
     actionId: values.get('action') ?? undefined,
     controlId: values.get('control') ?? undefined,
     editId: values.get('edit') ?? undefined,
+    procedureId: values.get('procedure') ?? undefined,
+    stepId: values.get('step') ?? undefined,
+    entryId: values.get('entry') ?? undefined,
   }
 }
 
-export function formatRoute({ section, aircraftId, view, actionId, controlId, editId }: Route) {
-  const values = { aircraft: aircraftId, view, action: actionId, control: controlId, edit: editId }
+export function formatRoute({ section, aircraftId, view, actionId, controlId, editId, procedureId, stepId, entryId }: Route) {
+  const values = { aircraft: aircraftId, view, action: actionId, control: controlId, edit: editId, procedure: procedureId, step: stepId, entry: entryId }
   const query = new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1]))
   return `#/${section}${query.size ? `?${query}` : ''}`
 }
@@ -45,7 +48,15 @@ export function useRoute() {
   }, [hash])
   return {
     route: parseRoute(hash),
-    navigate: (next: Route) => void (location.hash = formatRoute(next)),
+    /** `replace` updates the current history entry, for changes that Back should not repeat. */
+    navigate: (next: Route, options?: { replace: boolean }) => {
+      const address = formatRoute(next)
+      if (!options?.replace) location.hash = address
+      else {
+        history.replaceState(null, '', location.pathname + address)
+        setHash(address)
+      }
+    },
     pending,
     stay: () => setPending(undefined),
     leave: () => {
@@ -58,20 +69,25 @@ export function useRoute() {
   }
 }
 
-/** Preferences for this browser only. The app still works if storage is blocked. */
-export const preference = {
+/** Values the app can do without. It still works if storage is blocked. */
+const storedIn = (storage: () => Storage) => ({
   get(key: string): string | undefined {
     try {
-      return localStorage.getItem(`flightbinder.${key}`) ?? undefined
+      return storage().getItem(`flightbinder.${key}`) ?? undefined
     } catch {
       return undefined
     }
   },
   set(key: string, value: string) {
     try {
-      localStorage.setItem(`flightbinder.${key}`, value)
+      storage().setItem(`flightbinder.${key}`, value)
     } catch {
       // Nothing else depends on the preference being remembered.
     }
   },
-}
+})
+
+/** Preferences for this browser. */
+export const preference = storedIn(() => localStorage)
+/** Kept through a reload, for this tab only. */
+export const sessionPreference = storedIn(() => sessionStorage)

@@ -35,7 +35,7 @@ export function ImportDialog({ aircraft, onClose, onImported }: { aircraft: Airc
   }
 
   return (
-    <Dialog title={`Import DCS files for ${aircraft.name}`} onClose={onClose} wide>
+    <Dialog title={`Import DCS files for ${aircraft.name}`} onClose={onClose} size="wide">
       {preview ? (
         <Review
           aircraft={aircraft}

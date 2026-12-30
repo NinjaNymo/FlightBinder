@@ -40,7 +40,7 @@ export function EditCategoriesDialog({ aircraftId, data, refresh, onClose }: { a
   }
 
   return (
-    <Dialog title="Edit categories" description="Groups for this aircraft’s actions. DCS itself is not changed." wide onClose={() => (changed && !leaving ? setLeaving(true) : onClose())}>
+    <Dialog title="Edit categories" description="Groups for this aircraft’s actions. DCS itself is not changed." size="wide" onClose={() => (changed && !leaving ? setLeaving(true) : onClose())}>
       <ul className="space-y-2">
         {rows.map((row, index) => (
           <li key={row.key} className="flex items-center gap-2">

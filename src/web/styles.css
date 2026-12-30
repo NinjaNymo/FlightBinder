@@ -25,3 +25,34 @@ body {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
+
+/* A linked action, switch or instrument inside a text. */
+.mention {
+  display: inline;
+  border-radius: 0.25rem;
+  background: rgb(124 196 216 / 0.14);
+  padding: 0.05rem 0.3rem;
+  color: var(--color-accent);
+}
+.mention-missing {
+  background: none;
+  color: var(--color-warning);
+  text-decoration: underline wavy;
+}
+.ProseMirror .mention.ProseMirror-selectednode {
+  outline: 2px solid var(--color-highlight);
+}
+
+.rich-text ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+.rich-text ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+.ProseMirror p + p,
+.ProseMirror :is(ul, ol) + p,
+.ProseMirror p + :is(ul, ol) {
+  margin-top: 0.5rem;
+}

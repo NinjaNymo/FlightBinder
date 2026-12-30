@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { messageOf } from './api.ts'
+import { api, messageOf, SAVED } from './api.ts'
 import { preference } from './navigation.ts'
 
 /** Loads content for a key and never returns content that belongs to another key. */
@@ -23,18 +23,23 @@ export function useLoaded<T>(key: string, load: () => Promise<T>) {
       (data) => active && setState({ key, data }),
       (error) => active && setState({ key, problem: messageOf(error) }),
     )
-    // Picks up changes from another computer. If that fails, the current view stays.
+    // Picks up changes from this page and from another computer. If that fails, the current view stays.
     const update = () => void latest.current().then((data) => active && setState({ key, data }), () => {})
     addEventListener('focus', update)
+    addEventListener(SAVED, update)
     return () => {
       active = false
       removeEventListener('focus', update)
+      removeEventListener(SAVED, update)
     }
   }, [key])
 
   const own = state.key === key
   return { data: own ? state.data : undefined, problem: own ? state.problem : undefined, refresh, retry }
 }
+
+/** Procedures, cockpit entries, action pictures and sources of one aircraft. */
+export const useContent = (aircraftId: string) => useLoaded(`content ${aircraftId}`, () => api.content(aircraftId))
 
 /** The inner size of an element, kept up to date. */
 export function useSize(ref: RefObject<HTMLElement | null>, active = true) {

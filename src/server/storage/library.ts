@@ -4,6 +4,7 @@ import path from 'node:path'
 import { aircraftFileSchema, libraryFileSchema, SCHEMA_VERSION } from '../../shared/aircraft.ts'
 import { catalogueFileSchema, categoriesFileSchema, deviceFileSchema, personalActionsFileSchema } from '../../shared/dcs.ts'
 import { hardwareFileSchema } from '../../shared/hardware.ts'
+import { actionImagesFileSchema, cockpitFileSchema, procedureFileSchema, sourcesFileSchema } from '../../shared/procedures.ts'
 import { z } from '../../shared/zod.ts'
 import {
   formatJson, hasUnfinishedChanges, recoverChanges, removeTemporaryFiles, writeFileSafely, writeFilesTogether, type FileChange,
@@ -31,6 +32,9 @@ const aircraftFormats: [RegExp, z.ZodType][] = [
   [/^categories\.json$/, categoriesFileSchema],
   [/^actions\.json$/, personalActionsFileSchema],
   [/^devices\/[^/]+\.json$/, deviceFileSchema],
+  [/^procedures\/[^/]+\.json$/, procedureFileSchema],
+  [/^cockpit\/[^/]+\.json$/, cockpitFileSchema],
+  [/^action-images\.json$/, actionImagesFileSchema],
 ]
 
 export const currentFormat: LibraryFormat = {
@@ -41,6 +45,7 @@ export const currentFormat: LibraryFormat = {
   ],
   validate: (file, content) => {
     if (file === 'library.json') return void libraryFileSchema.parse(content)
+    if (file === 'sources.json') return void sourcesFileSchema.parse(content)
     if (/^hardware\/[^/]+\/device\.json$/.test(file)) return void hardwareFileSchema.parse(content)
     const relative = file.replace(/^aircraft\/[^/]+\//, '')
     aircraftFormats.find(([pattern]) => pattern.test(relative))?.[1].parse(content)
@@ -141,6 +146,7 @@ async function upgrade(root: string, from: number, format: LibraryFormat) {
 
 async function readAllJson(root: string): Promise<LibraryFiles> {
   const files: LibraryFiles = new Map([['library.json', await readJson(root, 'library.json')]])
+  if (existsSync(path.join(root, 'sources.json'))) files.set('sources.json', await readJson(root, 'sources.json'))
   for (const kind of kinds) {
     for (const id of await recordFolders(root, kind)) {
       const entries = await readdir(path.join(root, kind, id), { recursive: true, withFileTypes: true })

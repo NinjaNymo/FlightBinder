@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0-m4 (test version)
+
+- Write procedures with sections, step types, explanations, personal notes, pictures and sources.
+- Mention DCS actions, switches and instruments with `@`. Steps show the current bindings, so nothing needs rewriting after a new import.
+- Learning mode with step navigation, details beside the text, and Resume.
+- Cockpit Reference for your own switches, instruments and lights, which do not need a binding.
+- Draw arrows, shapes and text on pictures. The original stays unchanged.
+- Sources shared by all procedures, with a page or time for each use.
+- Action details show cockpit pictures and the procedures that use the action.
+
+The in-flight checklist and the split screen follow in M5. Using one procedure inside another and procedure categories follow in M6.
+
+Upgrade: change the image version. Existing content is kept. Version 0.4.0-m3.2 can still open the content, but ignores procedures and cockpit entries.
+
 ## 0.4.0-m3.2 (test version)
 
 - Hardware labels are split at the middle of your marked controls instead of the middle of the picture, and their lines no longer cross.

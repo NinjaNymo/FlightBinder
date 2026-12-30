@@ -60,7 +60,7 @@ export function AddDeviceDialog({ data, onClose, onAdded }: { data?: Bindings; o
 
 export function ManageDevicesDialog(props: { devices: HardwareDevice[]; onClose: () => void; onAdd: () => void; onEdit: (id: string) => void; onRemove: (device: HardwareDevice) => void }) {
   return (
-    <Dialog title="Manage devices" description="Changes here apply to all aircraft." wide onClose={props.onClose}>
+    <Dialog title="Manage devices" description="Changes here apply to all aircraft." size="wide" onClose={props.onClose}>
       <ul className="divide-y divide-line border-y border-line">
         {props.devices.map((device) => (
           <li key={device.id} className="flex items-center justify-between gap-3 py-2">

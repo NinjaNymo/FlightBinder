@@ -1,15 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { readdir, readFile, rm } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { SCHEMA_VERSION } from '../shared/aircraft.ts'
 import { hardwareFileSchema, type HardwareDevice, type HardwareList, type SaveHardware } from '../shared/hardware.ts'
+import { IMAGE_NAME, readUploads, removeImages } from './images.ts'
 import { RequestProblem } from './problem.ts'
 import { formatJson, removeFolderSafely, type FileChange } from './storage/files.ts'
 import { explain, recordFolders, type Library } from './storage/library.ts'
 
 const versionOf = (text: string) => createHash('sha256').update(text).digest('hex')
-const imageTypes: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp' }
-const IMAGE_NAME = /^[0-9a-f-]{36}\.(png|jpg|webp)$/
 
 async function read(library: Library, id: string): Promise<HardwareDevice> {
   const text = await readFile(library.file('hardware', id, 'device.json'), 'utf8')
@@ -61,14 +60,6 @@ async function requireCurrent(library: Library, id: string, version: string) {
   if ((await read(library, id)).version !== version) throw new RequestProblem(409, 'stale', 'This device was changed somewhere else.')
 }
 
-/** The content decides the type, never the file name. SVG is refused because it can contain scripts. */
-function imageExtension(bytes: Buffer): string {
-  if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) return 'png'
-  if (bytes.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) return 'jpg'
-  if (bytes.toString('latin1', 0, 4) === 'RIFF' && bytes.toString('latin1', 8, 12) === 'WEBP') return 'webp'
-  throw new RequestProblem(422, 'invalid-image', 'Use a PNG, JPEG or WebP picture.')
-}
-
 /** Saves a whole layout with its new pictures as one change. */
 export function saveHardware(library: Library, id: string, { version, device, images }: SaveHardware): Promise<HardwareDevice> {
   return library.change(async () => {
@@ -81,10 +72,7 @@ export function saveHardware(library: Library, id: string, { version, device, im
       if (!permanent.has(draft)) permanent.set(draft, randomUUID())
       return permanent.get(draft)!
     }
-    const uploads = new Map(images.map(({ id: draft, content }) => {
-      const bytes = Buffer.from(content, 'base64')
-      return [draft, { file: `${randomUUID()}.${imageExtension(bytes)}`, bytes }]
-    }))
+    const uploads = readUploads(images)
 
     const controls = device.controls.map((control) => ({
       ...control, id: idFor(control.id), inputs: control.inputs.map((input) => ({ ...input, id: idFor(input.id) })),
@@ -112,12 +100,9 @@ export function saveHardware(library: Library, id: string, { version, device, im
     changes.push({ path: `hardware/${id}/device.json`, content: serialize({ id, ...device, controls, views }) })
     await library.commit(changes)
 
-    // The layout is saved, so a leftover picture is untidy but not a failure.
     const used = new Set(views.map((view) => view.image))
     const folder = library.file('hardware', id, 'images')
-    for (const file of existsSync(folder) ? await readdir(folder) : []) {
-      if (IMAGE_NAME.test(file) && !used.has(file)) await rm(library.file('hardware', id, 'images', file)).catch(() => {})
-    }
+    await removeImages(library, ['hardware', id], existsSync(folder) ? (await readdir(folder)).filter((file) => !used.has(file)) : [])
     return read(library, id)
   })
 }
@@ -127,11 +112,4 @@ export function removeHardware(library: Library, id: string, version: string): P
     await requireCurrent(library, id, version)
     await removeFolderSafely(library.root, `hardware/${id}`)
   })
-}
-
-export async function readHardwareImage(library: Library, id: string, file: string) {
-  const known = IMAGE_NAME.test(file) && (await recordFolders(library.root, 'hardware')).includes(id)
-  const path = library.file('hardware', id, 'images', file)
-  if (!known || !existsSync(path)) throw new RequestProblem(404, 'not-found', 'This picture does not exist.')
-  return { type: imageTypes[file.split('.')[1]!]!, bytes: await readFile(path) }
 }

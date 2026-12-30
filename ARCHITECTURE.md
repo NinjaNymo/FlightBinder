@@ -13,6 +13,9 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/server/storage/library.ts` | Opening, format versions, upgrades and one-at-a-time changes |
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
 | `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
+| `src/procedures` | Changes to a procedure and lookup of its references. Pure functions. |
+| `src/server/content.ts` | Procedures, cockpit entries, action pictures and sources |
+| `src/server/images.ts` | Checking, serving and removing pictures |
 | `src/server/hardware.ts` | Device layouts and pictures |
 | `src/server/categories.ts` | Category editing |
 | `src/server/dcs-import.ts` | Import preview and acceptance |
@@ -26,7 +29,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `tests` | Unit and browser tests with generated data |
 | `scripts` | Check commands |
 
-M4 adds procedures as a separate module. The procedure format will have one definition in `src/shared`.
+`src/shared/procedures.ts` is the one definition of the procedure format.
 
 ## Startup
 
@@ -50,6 +53,12 @@ A layout is edited as a draft in the browser and saved as a whole, with any new 
 Layouts know devices and inputs, not actions. `src/hardware/resolve.ts` matches them with the selected aircraft's bindings. An input that sends a whole combination, like a macropad key, matches that combination. Otherwise its main key matches, and the modifiers are shown as "Hold".
 
 Labels are split at the middle of the marked controls, balanced a little, and ordered so that their lines do not cross. This uses every marked control, so hiding labels never moves one to the other side. A position the pilot chooses always wins.
+
+## Procedures
+
+The stored text is a small format of its own, not the editor's. `src/web/lib/rich-text.ts` converts between the two, so the editor can be replaced without touching content. Mentions store an identifier and are looked up each time they are shown.
+
+The server returns everything written for an aircraft in one response. After any save, open views load the newest content.
 
 ## Views and tabs
 
@@ -76,6 +85,8 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | DCS reports are read with a strict pattern, not an HTML parser | DCS does not escape names, so an HTML parser could alter them. A changed format is refused instead of misread. |
 | Lua profiles are read by a small data parser | No Lua code can run and no Lua dependency is needed. |
 | Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for these file sizes. |
+| Procedures are edited with Tiptap | Mentions behave as single units in the text, and typing, undo and pasting are reliable. It roughly doubles the size of the web app, which is loaded only from the local server. |
+| Typing `@` opens a list with its own search field | Names with spaces work, and items can be created from it without disturbing the sentence. |
 | Pictures are recognised by their content, and SVG is refused | An SVG can contain scripts. Pictures are stored unchanged and served with a fixed type. |
 | The security policy allows `blob:` images | Needed to show a chosen picture before it is saved. |
 | Images are built for `amd64` only | This is the Unraid platform. ARM hosts are not supported yet. |

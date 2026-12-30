@@ -1,6 +1,10 @@
 import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } from '../shared/aircraft.ts'
 import { bindingsSchema, importPreviewSchema, type Action, type ImportRequest } from '../shared/dcs.ts'
 import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
+import {
+  cockpitEntrySchema, contentSchema, procedureSchema, sourceSchema,
+  type CockpitEntry, type Picture, type Procedure, type Source, type SourceDraft, type Upload,
+} from '../shared/procedures.ts'
 import { statusSchema } from '../shared/status.ts'
 
 export class ApiError extends Error {
@@ -14,6 +18,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent after every accepted write, so open views load the newest content. */
+export const SAVED = 'flightbinder:saved'
+
 async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<unknown> {
   let response: Response
   try {
@@ -26,7 +33,10 @@ async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' =
     throw new ApiError('offline', 'FlightBinder cannot be reached. Check that the container is running, then try again.')
   }
   const content: unknown = await response.json().catch(() => undefined)
-  if (response.ok) return content
+  if (response.ok) {
+    if (method !== 'GET') dispatchEvent(new Event(SAVED))
+    return content
+  }
   const problem = apiErrorSchema.safeParse(content)
   if (!problem.success) throw new ApiError('failed', `FlightBinder reported an unexpected problem (${response.status}).`)
   const { code, message, current } = problem.data.error
@@ -51,6 +61,18 @@ export const api = {
   createHardware: async (name: string, dcsDevice?: string) => hardwareDeviceSchema.parse(await request('/api/hardware', 'POST', { name, dcsDevice })),
   saveHardware: (id: string, content: SaveHardware) => request(`/api/hardware/${id}`, 'PUT', content),
   removeHardware: ({ id, version }: HardwareDevice) => request(`/api/hardware/${id}`, 'DELETE', { version }),
+  content: async (aircraft: string) => contentSchema.parse(await request(`/api/aircraft/${aircraft}/content`)),
+  saveProcedure: async (aircraft: string, id: string | undefined, body: { version?: string; procedure: Procedure; uploads: Upload[] }) =>
+    procedureSchema.parse(await request(`/api/aircraft/${aircraft}/procedures${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
+  saveCockpit: async (aircraft: string, id: string | undefined, body: { version?: string; entry: CockpitEntry; uploads: Upload[] }) =>
+    cockpitEntrySchema.parse(await request(`/api/aircraft/${aircraft}/cockpit${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
+  removeItem: (aircraft: string, collection: 'procedures' | 'cockpit', { id, version }: { id: string; version: string }) =>
+    request(`/api/aircraft/${aircraft}/${collection}/${id}`, 'DELETE', { version }),
+  saveActionImages: (aircraft: string, body: { action: string; images: Picture[]; previous: Picture[]; uploads: Upload[] }) =>
+    request(`/api/aircraft/${aircraft}/action-images`, 'PUT', body),
+  saveSource: async (source: SourceDraft, current?: Source) =>
+    sourceSchema.parse(await request(`/api/sources${current ? `/${current.id}` : ''}`, current ? 'PUT' : 'POST', { version: current?.version, source })),
+  removeSource: ({ id, version }: Source) => request(`/api/sources/${id}`, 'DELETE', { version }),
   previewImport: async (aircraft: string, files: ImportRequest['files']) =>
     importPreviewSchema.parse(await request(`/api/aircraft/${aircraft}/import-preview`, 'POST', { files })),
   acceptImport: (aircraft: string, content: ImportRequest) => request(`/api/aircraft/${aircraft}/import`, 'POST', content),

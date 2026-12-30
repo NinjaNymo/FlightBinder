@@ -294,7 +294,7 @@ function AxisTable({ data, devices, selected, onSelect }: TableProps) {
 function ImportedFiles({ devices, onClose }: { devices: Device[]; onClose: () => void }) {
   const date = (value?: string) => (value ? new Date(value).toLocaleString() : undefined)
   return (
-    <Dialog title="Imported files" description="FlightBinder only knows the devices listed here. Assignments on any other device are unknown." onClose={onClose} wide>
+    <Dialog title="Imported files" description="FlightBinder only knows the devices listed here. Assignments on any other device are unknown." onClose={onClose} size="wide">
       <ul className="divide-y divide-line border-y border-line text-sm">
         {devices.map((device) => (
           <li key={device.id} className="py-3">

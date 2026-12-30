@@ -4,16 +4,26 @@ import { shortDeviceName } from '../../dcs/combos.ts'
 import { inputLabel, locate } from '../../hardware/resolve.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
 import type { HardwareDevice } from '../../shared/hardware.ts'
+import type { Reference } from '../../shared/procedures.ts'
 import { api, ApiError, messageOf } from '../api.ts'
 import { ChooseCategoriesDialog } from './CategoryDialogs.tsx'
+import { ActionPicturesDialog, ExpectedState, UsedIn } from './CockpitWorkspace.tsx'
 import { Combo, customModifiers } from './Combo.tsx'
+import { useContent } from '../hooks.ts'
+import { formatRoute } from '../navigation.ts'
+import { savedPictureUrl } from '../pictures.ts'
 import { Notice } from './Notice.tsx'
+import { PictureList } from './Pictures.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
-type Props = { aircraftId: string; data: Bindings; action: Action; refresh: () => Promise<Bindings>; onClose: () => void; hardware?: HardwareDevice[]; onShowHardware?: () => void }
+type Props = { aircraftId: string; data: Bindings; action: Action; refresh: () => Promise<Bindings>; onClose: () => void; hardware?: HardwareDevice[]; onShowHardware?: () => void; mention?: Reference }
 
-export function ActionDetails({ aircraftId, data, action, refresh, onClose, hardware = [], onShowHardware }: Props) {
+export function ActionDetails({ aircraftId, data, action, refresh, onClose, hardware = [], onShowHardware, mention }: Props) {
+  const { data: content } = useContent(aircraftId)
+  const [picturing, setPicturing] = useState(false)
+  const pictures = content?.actionImages.find((item) => item.action === action.id)?.images ?? []
+  const entries = content?.cockpit.filter((entry) => entry.actions.includes(action.id)) ?? []
   const [editing, setEditing] = useState(false)
   const [grouping, setGrouping] = useState(false)
   const located = action.bindings.some((binding) => locate(binding, data, hardware).length > 0)
@@ -32,6 +42,7 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
         <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose}><X aria-hidden="true" /></Button>
       </div>
 
+      {content && <ExpectedState mention={mention} pictures={pictures} />}
       {action.missing && (
         <Notice title="Not in the newest reports"><p>DCS no longer listed this command. It is kept so nothing that refers to it breaks.</p></Notice>
       )}
@@ -103,8 +114,21 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
         )}
       </Part>
 
+      {content && (
+        <>
+          <Part title="Cockpit reference">
+            {pictures.length > 0 && <PictureList pictures={pictures} urlOf={savedPictureUrl(aircraftId)} sources={content.sources} first={mention?.image} />}
+            {entries.map((entry) => (
+              <p key={entry.id} className="mt-2 text-sm"><a href={formatRoute({ section: 'cockpit', aircraftId, entryId: entry.id })} className="text-accent underline">{entry.name}</a>{entry.location && <span className="text-muted"> · {entry.location}</span>}</p>
+            ))}
+            <button type="button" className="mt-2 cursor-pointer text-sm text-accent underline" onClick={() => setPicturing(true)}>{pictures.length ? 'Edit pictures' : 'Add pictures'}</button>
+          </Part>
+          <Part title="Used in procedures"><UsedIn aircraftId={aircraftId} kind="action" id={action.id} content={content} /></Part>
+        </>
+      )}
       <Part title="DCS identifier"><p className="font-mono text-xs break-all text-muted">{action.id}</p></Part>
 
+      {picturing && content && <ActionPicturesDialog aircraftId={aircraftId} actionId={action.id} name={action.name} content={content} onClose={() => setPicturing(false)} />}
       {grouping && <ChooseCategoriesDialog aircraftId={aircraftId} data={data} action={action} refresh={refresh} onClose={() => setGrouping(false)} />}
       {editing && (
         <EditDetails aircraftId={aircraftId} action={action} refresh={refresh} onClose={() => setEditing(false)} />

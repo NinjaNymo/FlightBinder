@@ -5,12 +5,14 @@ import type { Status } from '../shared/status.ts'
 import { api, messageOf } from './api.ts'
 import { AddAircraftDialog, ManageAircraftDialog, RemoveAircraftDialog, RenameAircraftDialog } from './components/AircraftDialogs.tsx'
 import { ActionsWorkspace } from './components/ActionsWorkspace.tsx'
+import { CockpitWorkspace } from './components/CockpitWorkspace.tsx'
 import { HardwareWorkspace } from './components/HardwareWorkspace.tsx'
 import { Notice } from './components/Notice.tsx'
+import { ProceduresWorkspace } from './components/ProceduresWorkspace.tsx'
 import { sectionTitles, Sidebar } from './components/Sidebar.tsx'
 import { Button } from './components/ui/button.tsx'
 import { Dialog } from './components/ui/dialog.tsx'
-import { Workspace } from './components/Workspace.tsx'
+import { Settings } from './components/Settings.tsx'
 import { preference, useRoute } from './navigation.ts'
 
 type OpenDialog = { kind: 'add' } | { kind: 'manage' } | { kind: 'rename' | 'remove'; aircraft: Aircraft }
@@ -145,8 +147,12 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
             <ActionsWorkspace key={active.id} aircraft={active} route={route} navigate={navigate} />
           ) : active && section === 'hardware' ? (
             <HardwareWorkspace aircraft={active} route={route} navigate={navigate} />
-          ) : section === 'settings' || (active && section !== 'actions' && section !== 'hardware') ? (
-            <Workspace section={section} status={status} />
+          ) : active && section === 'procedures' ? (
+            <ProceduresWorkspace key={active.id} aircraft={active} route={route} navigate={navigate} />
+          ) : active && section === 'cockpit' ? (
+            <CockpitWorkspace key={active.id} aircraft={active} route={route} navigate={navigate} />
+          ) : section === 'settings' ? (
+            <Settings status={status} />
           ) : library.aircraft.length > 0 ? (
             <section className="max-w-2xl">
               {route.aircraftId && (

@@ -1,30 +1,17 @@
 import type { Page } from '@playwright/test'
-import { keyboardReport, stick, stickReport, throttleReport, upload } from '../support/dcs-samples.ts'
+import { stick } from '../support/dcs-samples.ts'
 import { png } from '../support/images.ts'
 import { addAircraft, expect, test } from './app.ts'
+import { openWithBindings, send } from './content.ts'
 
 const picture = (name: string, color?: [number, number, number]) => ({ name, mimeType: 'image/png', buffer: png(300, 200, color) })
 const canvas = (page: Page) => page.getByTestId('layout-canvas')
 const details = (page: Page) => page.getByRole('complementary', { name: 'Action details' })
 
-/** Sends a request as the interface does. */
-async function send(url: string, path: string, body: unknown, method = 'POST') {
-  const response = await fetch(url + path, {
-    method, headers: { origin: url, 'content-type': 'application/json', 'x-flightbinder-request': '1' }, body: JSON.stringify(body),
-  })
-  const text = await response.text()
-  if (!response.ok) throw new Error(text)
-  return text ? JSON.parse(text) : undefined
-}
 async function openHardware(page: Page, url: string) {
-  await page.goto(url)
-  await addAircraft(page, 'Example Trainer')
-  const [aircraft] = (await (await fetch(`${url}/api/aircraft`)).json()).aircraft
-  const files = upload({ 'k.html': keyboardReport(), 's.html': stickReport(), 't.html': throttleReport() })
-  const { basis, newCategories } = await send(url, `/api/aircraft/${aircraft.id}/import-preview`, { files })
-  await send(url, `/api/aircraft/${aircraft.id}/import`, { files, basis, pairings: [], newCategories })
+  const aircraft = await openWithBindings(page, url)
   await page.getByRole('link', { name: 'Hardware' }).click()
-  return aircraft.id as string
+  return aircraft
 }
 /** A stick with a trigger in front and a side button only visible from behind, and a pad. */
 async function addExampleHardware(url: string) {

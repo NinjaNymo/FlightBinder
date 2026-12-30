@@ -3,13 +3,16 @@ import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
 import { createAircraftSchema, removeAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
 import { categoriesSaveSchema, importFilesSchema, importRequestSchema, membershipSaveSchema, personalDetailsSchema } from '../shared/dcs.ts'
 import { createHardwareSchema, removeHardwareSchema, saveHardwareSchema } from '../shared/hardware.ts'
+import { removeSchema, saveActionImagesSchema, saveCockpitSchema, saveProcedureSchema, saveSourceSchema } from '../shared/procedures.ts'
 import type { Status } from '../shared/status.ts'
 import { z } from '../shared/zod.ts'
 import { createAircraft, listAircraft, removeAircraft, renameAircraft } from './aircraft.ts'
 import { getBindings, savePersonalDetails } from './bindings.ts'
 import { saveCategories, saveMembership } from './categories.ts'
+import { getContent, removeItem, removeSource, saveActionImages, saveCockpit, saveProcedure, saveSource } from './content.ts'
 import { acceptImport, previewImport } from './dcs-import.ts'
-import { createHardware, listHardware, readHardwareImage, removeHardware, saveHardware } from './hardware.ts'
+import { createHardware, listHardware, removeHardware, saveHardware } from './hardware.ts'
+import { readImage } from './images.ts'
 import { RequestProblem } from './problem.ts'
 import { addRequestGuard } from './request-guard.ts'
 import type { Library } from './storage/library.ts'
@@ -130,10 +133,46 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
     await removeHardware(requireLibrary(), request.params.id, removeHardwareSchema.parse(request.body).version)
     return reply.code(204).send()
   })
-  app.get<{ Params: { id: string; file: string } }>('/api/hardware/:id/images/:file', async (request, reply) => {
-    const { type, bytes } = await readHardwareImage(requireLibrary(), request.params.id, request.params.file)
-    // A replaced picture gets a new name, so this one can be kept by the browser.
-    return reply.type(type).header('cache-control', 'private, max-age=31536000, immutable').send(bytes)
+  for (const kind of ['hardware', 'aircraft'] as const) {
+    app.get<{ Params: { id: string; file: string } }>(`/api/${kind}/:id/images/:file`, async (request, reply) => {
+      const { id, file } = request.params
+      if (!z.uuid().safeParse(id).success) throw new RequestProblem(404, 'not-found', 'This picture does not exist.')
+      const { type, bytes } = await readImage(requireLibrary(), [kind, id], file)
+      // A replaced picture gets a new name, so this one can be kept by the browser.
+      return reply.type(type).header('cache-control', 'private, max-age=31536000, immutable').send(bytes)
+    })
+  }
+
+  const withPictures = { bodyLimit: 100 * 1024 * 1024 }
+  type ItemParams = { Params: { id: string; item: string } }
+  app.get<AircraftParams>('/api/aircraft/:id/content', async (request) => getContent(requireLibrary(), request.params.id))
+  app.post<AircraftParams>('/api/aircraft/:id/procedures', withPictures, async (request, reply) =>
+    reply.code(201).send(await saveProcedure(requireLibrary(), request.params.id, undefined, saveProcedureSchema.parse(request.body))),
+  )
+  app.put<ItemParams>('/api/aircraft/:id/procedures/:item', withPictures, async (request) =>
+    saveProcedure(requireLibrary(), request.params.id, request.params.item, saveProcedureSchema.parse(request.body)),
+  )
+  app.post<AircraftParams>('/api/aircraft/:id/cockpit', withPictures, async (request, reply) =>
+    reply.code(201).send(await saveCockpit(requireLibrary(), request.params.id, undefined, saveCockpitSchema.parse(request.body))),
+  )
+  app.put<ItemParams>('/api/aircraft/:id/cockpit/:item', withPictures, async (request) =>
+    saveCockpit(requireLibrary(), request.params.id, request.params.item, saveCockpitSchema.parse(request.body)),
+  )
+  for (const collection of ['procedures', 'cockpit'] as const) {
+    app.delete<ItemParams>(`/api/aircraft/:id/${collection}/:item`, async (request, reply) => {
+      await removeItem(requireLibrary(), request.params.id, collection, request.params.item, removeSchema.parse(request.body).version)
+      return reply.code(204).send()
+    })
+  }
+  app.put<AircraftParams>('/api/aircraft/:id/action-images', withPictures, async (request, reply) => {
+    await saveActionImages(requireLibrary(), request.params.id, saveActionImagesSchema.parse(request.body))
+    return reply.code(204).send()
+  })
+  app.post('/api/sources', async (request, reply) => reply.code(201).send(await saveSource(requireLibrary(), undefined, saveSourceSchema.parse(request.body))))
+  app.put<{ Params: { id: string } }>('/api/sources/:id', async (request) => saveSource(requireLibrary(), request.params.id, saveSourceSchema.parse(request.body)))
+  app.delete<{ Params: { id: string } }>('/api/sources/:id', async (request, reply) => {
+    await removeSource(requireLibrary(), request.params.id, removeSchema.parse(request.body).version)
+    return reply.code(204).send()
   })
 
   app.register(fastifyStatic, { root: webDir })

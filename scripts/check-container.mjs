@@ -102,6 +102,11 @@ try {
   }, 'PUT')
   const hardware = api(offline, '/api/hardware')
   assert.equal(hardware.devices[0].views.length, 1)
+  const steps = [{ id: 'new-2', type: 'instruction', learningOnly: false, instruction: [{ text: 'Example' }], explanation: [], notes: '', citations: [], images: [{ id: 'new-3', width: 30, height: 20, caption: '', annotations: [] }] }]
+  api(offline, `/api/aircraft/${saved.id}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps }] }, uploads: [{ id: 'new-3', content: png(30, 20).toString('base64') }] })
+  const content = api(offline, `/api/aircraft/${saved.id}/content`)
+  assert.equal(content.procedures.length, 1)
+  assert.deepEqual(api(published, '/api/aircraft').aircraft, [], 'a second installation shows the first one\'s content')
   docker('stop', offline)
   assert.equal(docker('inspect', '--format', '{{.State.ExitCode}}', offline), '0', 'the container did not stop cleanly')
   docker('rm', offline)
@@ -111,6 +116,7 @@ try {
   assert.deepEqual(api(replacement, '/api/aircraft'), { aircraft: [saved], problems: [] })
   assert.deepEqual(api(replacement, `/api/aircraft/${saved.id}/bindings`), imported)
   assert.deepEqual(api(replacement, '/api/hardware'), hardware)
+  assert.deepEqual(api(replacement, `/api/aircraft/${saved.id}/content`), content)
   assert.deepEqual(readdirSync(data).sort(), ['aircraft', 'hardware', 'library.json'])
   console.log('PASS  keeps content when the container is replaced')
 

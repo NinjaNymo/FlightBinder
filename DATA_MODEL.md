@@ -9,12 +9,17 @@ aircraft/<id>/
   catalogue.json              commands and axes reported by DCS
   categories.json             editable groups and their members
   actions.json                personal aliases and descriptions
+  procedures/<id>.json        one procedure
+  cockpit/<id>.json           one switch, instrument or light
+  action-images.json          cockpit pictures of DCS actions
+  images/<id>.png             pictures, exactly as supplied (.png, .jpg or .webp)
   devices/<id>.json           assignments and changes on one DCS device
   devices/<id>.report.html    newest report, exactly as supplied
   devices/<id>.diff.lua       newest profile, exactly as supplied
 hardware/<id>/
   device.json                 one physical device, shared by all aircraft
   images/<id>.png             pictures, exactly as supplied (.png, .jpg or .webp)
+sources.json                  manuals and other sources, shared by all aircraft
 .flightbinder/                temporary work, never content
 ```
 
@@ -57,6 +62,20 @@ An assignment has a `key`, optional `modifiers` and an optional `filter` with th
 
 The bindings shown in the app are combined from these files on every request. Imports never change `actions.json`. They change `categories.json` only to add new commands and accepted new groups.
 
+### Procedures and cockpit reference
+
+| Part | Content |
+| --- | --- |
+| Procedure | `name` and `sections`, each with a `name` (may be empty) and ordered `steps` |
+| Step | `type`, `learningOnly`, a short `instruction`, an `explanation` of paragraphs and lists, personal `notes`, `images` and `citations` |
+| Text | A list of parts. Each is `text`, optionally `bold` or `italic`, or a `reference`. |
+| Reference | `kind` (`action` or `cockpit`), `id`, the last known `label`, and an optional expected `state` and `image` |
+| Image | `file`, size, `caption`, optional `state`, a `credit` or `personal`, and `annotations` as fractions of the picture |
+| Citation | A `source` and an optional `place`, such as a page or time |
+| Cockpit entry | `name`, `kind`, `location`, `description`, `images`, `citations` and related `actions` |
+
+Steps never contain bindings. If a referenced item is deleted, the step keeps its label and marks it. A source cannot be deleted while it is cited. Pictures are deleted after the content is saved without them.
+
 ### Hardware
 
 `hardware/<id>/device.json` holds one device:
@@ -69,7 +88,7 @@ The bindings shown in the app are combined from these files on every request. Im
 
 A layout contains no actions. Bindings are matched by DCS device and input for the selected aircraft, so moving or renaming a control cannot change a binding. Replaced pictures are deleted after the new layout is saved.
 
-The schemas are defined in `src/shared/aircraft.ts`, `src/shared/hardware.ts` and `src/shared/dcs.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
+The schemas are defined in `src/shared/aircraft.ts`, `src/shared/hardware.ts`, `src/shared/procedures.ts` and `src/shared/dcs.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
 
 Folders under `aircraft` and `hardware` that are not named with a UUID are ignored. A damaged file is reported in the app and left unchanged.
 
@@ -90,7 +109,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 | Format | Introduced | Change |
 | --- | --- | --- |
 | 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3.1 the hardware files, without changing existing ones. |
-| 2 | 0.4.0-m3.2 | Hardware markers can hold a label position. Existing content only gets the new version number. |
+| 2 | 0.4.0-m3.2 | Hardware markers can hold a label position. Existing content only gets the new version number. 0.5.0-m4 added procedures, cockpit entries, pictures and sources without changing existing files. |
 
 ## Version control
 
@@ -98,4 +117,4 @@ If you keep this folder in your own Git repository, ignore `.flightbinder/` and 
 
 ## Browser preferences
 
-The last aircraft, sidebar state, hidden devices, chosen views and label choices are stored in the browser, not in this folder.
+The last aircraft, sidebar state, hidden devices, chosen views, label choices and the last procedure and step are stored in the browser, not in this folder.
