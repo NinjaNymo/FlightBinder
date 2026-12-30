@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { messageOf } from './api.ts'
+import { preference } from './navigation.ts'
+
+/** Loads content for a key and never returns content that belongs to another key. */
+export function useLoaded<T>(key: string, load: () => Promise<T>) {
+  const [state, setState] = useState<{ key: string; data?: T; problem?: string }>({ key })
+  const latest = useRef(load)
+  latest.current = load
+
+  const refresh = useCallback(async () => {
+    const data = await latest.current()
+    setState((current) => (current.key === key ? { key, data } : current))
+    return data
+  }, [key])
+  const retry = useCallback(() => {
+    refresh().catch((error) => setState({ key, problem: messageOf(error) }))
+  }, [key, refresh])
+
+  useEffect(() => {
+    let active = true
+    latest.current().then(
+      (data) => active && setState({ key, data }),
+      (error) => active && setState({ key, problem: messageOf(error) }),
+    )
+    // Picks up changes from another computer. If that fails, the current view stays.
+    const update = () => void latest.current().then((data) => active && setState({ key, data }), () => {})
+    addEventListener('focus', update)
+    return () => {
+      active = false
+      removeEventListener('focus', update)
+    }
+  }, [key])
+
+  const own = state.key === key
+  return { data: own ? state.data : undefined, problem: own ? state.problem : undefined, refresh, retry }
+}
+
+/** A JSON preference for this browser. Invalid stored content falls back to the default. */
+export function usePreference<T>(key: string, fallback: T, isValid: (value: unknown) => value is T): [T, (value: T) => void] {
+  const read = (): T => {
+    try {
+      const value: unknown = JSON.parse(preference.get(key) ?? 'null')
+      return isValid(value) ? value : fallback
+    } catch {
+      return fallback
+    }
+  }
+  const [state, setState] = useState(() => ({ key, value: read() }))
+  let { value } = state
+  if (state.key !== key) {
+    value = read()
+    setState({ key, value })
+  }
+  return [value, (next) => {
+    setState({ key, value: next })
+    preference.set(key, JSON.stringify(next))
+  }]
+}
+
+export const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
+export const isTextRecord = (value: unknown): value is Record<string, string> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((item) => typeof item === 'string')

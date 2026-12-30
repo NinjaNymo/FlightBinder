@@ -5,9 +5,11 @@ import type { Status } from '../shared/status.ts'
 import { api, messageOf } from './api.ts'
 import { AddAircraftDialog, ManageAircraftDialog, RemoveAircraftDialog, RenameAircraftDialog } from './components/AircraftDialogs.tsx'
 import { ActionsWorkspace } from './components/ActionsWorkspace.tsx'
+import { HardwareWorkspace } from './components/HardwareWorkspace.tsx'
 import { Notice } from './components/Notice.tsx'
 import { sectionTitles, Sidebar } from './components/Sidebar.tsx'
 import { Button } from './components/ui/button.tsx'
+import { Dialog } from './components/ui/dialog.tsx'
 import { Workspace } from './components/Workspace.tsx'
 import { preference, useRoute } from './navigation.ts'
 
@@ -72,7 +74,7 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
 )
 
 function Shell({ status, library, refresh }: { status: Status; library: AircraftList; refresh: () => Promise<void> }) {
-  const [addressRoute, navigate] = useRoute()
+  const { route: addressRoute, navigate, pending, stay, leave } = useRoute()
   const [dialog, setDialog] = useState<OpenDialog>()
   const [sidebar, setSidebar] = useState(preference.get('sidebar') !== 'hidden')
 
@@ -141,7 +143,9 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
           {active && section === 'actions' ? (
             // The key discards everything about the previous aircraft.
             <ActionsWorkspace key={active.id} aircraft={active} route={route} navigate={navigate} />
-          ) : section === 'settings' || (active && section !== 'actions') ? (
+          ) : active && section === 'hardware' ? (
+            <HardwareWorkspace aircraft={active} route={route} navigate={navigate} />
+          ) : section === 'settings' || (active && section !== 'actions' && section !== 'hardware') ? (
             <Workspace section={section} status={status} />
           ) : library.aircraft.length > 0 ? (
             <section className="max-w-2xl">
@@ -171,6 +175,15 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
         </main>
       </div>
 
+      {pending !== undefined && (
+        <Dialog title="Discard unsaved changes?" onClose={stay}>
+          <p>You have changes that are not saved yet. Leaving now discards them.</p>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="outline" autoFocus onClick={stay}>Keep editing</Button>
+            <Button variant="danger" onClick={leave}>Discard and leave</Button>
+          </div>
+        </Dialog>
+      )}
       {dialog?.kind === 'add' && (
         <AddAircraftDialog
           onClose={() => setDialog(undefined)}

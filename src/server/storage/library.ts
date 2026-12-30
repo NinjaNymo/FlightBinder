@@ -3,10 +3,13 @@ import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { aircraftFileSchema, libraryFileSchema, SCHEMA_VERSION } from '../../shared/aircraft.ts'
 import { catalogueFileSchema, categoriesFileSchema, deviceFileSchema, personalActionsFileSchema } from '../../shared/dcs.ts'
+import { hardwareFileSchema } from '../../shared/hardware.ts'
 import { z } from '../../shared/zod.ts'
 import {
   formatJson, hasUnfinishedChanges, recoverChanges, removeTemporaryFiles, writeFileSafely, writeFilesTogether, type FileChange,
 } from './files.ts'
+
+const kinds = ['aircraft', 'hardware'] as const
 
 /** Relative paths with forward slashes, mapped to parsed JSON. */
 export type LibraryFiles = Map<string, Record<string, unknown>>
@@ -35,6 +38,7 @@ export const currentFormat: LibraryFormat = {
   migrations: [],
   validate: (file, content) => {
     if (file === 'library.json') return void libraryFileSchema.parse(content)
+    if (/^hardware\/[^/]+\/device\.json$/.test(file)) return void hardwareFileSchema.parse(content)
     const relative = file.replace(/^aircraft\/[^/]+\//, '')
     aircraftFormats.find(([pattern]) => pattern.test(relative))?.[1].parse(content)
   },
@@ -78,8 +82,8 @@ export async function openLibrary(root: string, format = currentFormat): Promise
 
   const marker = path.join(root, 'library.json')
   if (!existsSync(marker)) {
-    if (existsSync(path.join(root, 'aircraft'))) {
-      throw new LibraryProblem('library.json is missing, but the folder contains aircraft. Restore library.json. Nothing was changed.')
+    if (kinds.some((kind) => existsSync(path.join(root, kind)))) {
+      throw new LibraryProblem('library.json is missing, but the folder contains aircraft or hardware. Restore library.json. Nothing was changed.')
     }
     await writeFileSafely(marker, formatJson({ schemaVersion: format.version }))
   }
@@ -96,7 +100,9 @@ export async function openLibrary(root: string, format = currentFormat): Promise
   if (schemaVersion < format.version) await upgrade(root, schemaVersion, format)
 
   await removeTemporaryFiles(root)
-  for (const id of await aircraftFolders(root)) await removeTemporaryFiles(path.join(root, 'aircraft', id), { recursive: true })
+  for (const kind of kinds) {
+    for (const id of await recordFolders(root, kind)) await removeTemporaryFiles(path.join(root, kind, id), { recursive: true })
+  }
   return new Library(root)
 }
 
@@ -132,12 +138,14 @@ async function upgrade(root: string, from: number, format: LibraryFormat) {
 
 async function readAllJson(root: string): Promise<LibraryFiles> {
   const files: LibraryFiles = new Map([['library.json', await readJson(root, 'library.json')]])
-  for (const id of await aircraftFolders(root)) {
-    const entries = await readdir(path.join(root, 'aircraft', id), { recursive: true, withFileTypes: true })
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith('.json')) continue
-      const file = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')
-      files.set(file, await readJson(root, file))
+  for (const kind of kinds) {
+    for (const id of await recordFolders(root, kind)) {
+      const entries = await readdir(path.join(root, kind, id), { recursive: true, withFileTypes: true })
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue
+        const file = path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')
+        files.set(file, await readJson(root, file))
+      }
     }
   }
   return files
@@ -157,12 +165,14 @@ async function readJson(root: string, file: string): Promise<Record<string, unkn
 }
 
 /** Only folders named with an identifier are content. Anything else is ignored. */
-export async function aircraftFolders(root: string): Promise<string[]> {
-  const dir = path.join(root, 'aircraft')
+export async function recordFolders(root: string, kind: (typeof kinds)[number]): Promise<string[]> {
+  const dir = path.join(root, kind)
   if (!existsSync(dir)) return []
   const entries = await readdir(dir, { withFileTypes: true })
   return entries.filter((entry) => entry.isDirectory() && z.uuid().safeParse(entry.name).success).map((entry) => entry.name)
 }
+
+export const aircraftFolders = (root: string) => recordFolders(root, 'aircraft')
 
 export function explain(error: unknown): string {
   if (error instanceof z.ZodError) {

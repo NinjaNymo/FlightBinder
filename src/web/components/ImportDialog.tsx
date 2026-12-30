@@ -3,6 +3,7 @@ import { shortDeviceName } from '../../dcs/combos.ts'
 import type { Aircraft } from '../../shared/aircraft.ts'
 import type { ImportPreview, ImportRequest } from '../../shared/dcs.ts'
 import { api, messageOf } from '../api.ts'
+import { readFile } from '../lib/files.ts'
 import { Alternatives } from './Combo.tsx'
 import { Notice } from './Notice.tsx'
 import { Button } from './ui/button.tsx'
@@ -10,14 +11,6 @@ import { Dialog } from './ui/dialog.tsx'
 
 type Files = ImportRequest['files']
 const NEW_DEVICE = '\0new'
-
-const readFile = (file: File) =>
-  new Promise<Files[number]>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve({ name: file.name, content: String(reader.result).split(',')[1] ?? '' })
-    reader.onerror = () => reject(new Error(`${file.name} could not be read.`))
-    reader.readAsDataURL(file)
-  })
 
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`
 

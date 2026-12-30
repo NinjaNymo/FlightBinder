@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.3.0-m2 lets you import DCS control exports and look up every command and binding. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.4.0-m3 lets you import DCS control exports, mark your controls on pictures of your own hardware, and look up bindings in both directions. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.3.0-m2` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.4.0-m3` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.3.0-m2
+  ghcr.io/ninjanymo/flightbinder:v0.4.0-m3
 ```
 
 ## Network access
@@ -77,10 +77,25 @@ FlightBinder reads copies of files that you export. It never opens or changes yo
 
 1. In DCS, open the controls for one aircraft and choose **Make HTML**. This creates one report per device.
 2. Optionally save each device's profile, which gives a `.diff.lua` file. Only these files contain axis settings such as curves.
-3. In FlightBinder, select the aircraft, open **Actions & Bindings → Import DCS files** and choose all the files together.
+3. In FlightBinder, select the aircraft, open **Actions & Bindings → Import** and choose all the files together.
 4. Check the review. If a profile matches exactly one device, that device is suggested. Confirm and select **Import**.
 
 You can import again at any time, including a single device. Your aliases and descriptions are kept. Binding changes made in DCS appear only after a new import.
+
+## Map your hardware
+
+Open **Hardware** and add your joystick, throttle or macropad. All aircraft share these layouts.
+
+1. Choose the device's name in DCS. The list comes from your imported files. For a macropad that types keys, choose **Keyboard**.
+2. Add a picture (PNG, JPEG or WebP, up to 15 MB) or a blank view. Add more views, such as front and back, for buttons that one picture cannot show.
+3. Choose an input under **Not marked yet**, then click its button on the picture. Drag instead to set the size of the area.
+4. Give the control a name. For a hat or switch, add one entry for each direction or position.
+5. To show the same control in another view, open that view, select the control and choose **Mark in …**.
+6. Select **Save layout**.
+
+In the Hardware view, select a control to see its actions, or an action to see where it is. The list on the right chooses which labels are shown. Hold Ctrl and turn the mouse wheel to zoom, and drag the background to move around.
+
+Your pictures stay on your server. FlightBinder does not detect button presses, and changing a layout never changes a binding.
 
 ## Your content
 
@@ -99,6 +114,8 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | "Some aircraft could not be read" | The named file is damaged. Correct it or restore it from your own copy. |
 | "This profile does not match …" | The profile belongs to another device, or was saved at a different time than the report. Choose another device or export both again. |
 | A device is marked "Incomplete" | Only its profile was imported. Import its HTML report too. |
+| "Location not marked" | The binding is known, but its button is not marked. Add it in **Hardware → Manage devices → Edit layout**. |
+| A device shows no actions | Check **Device in DCS** in its layout, and that this aircraft's report for the device is imported. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |
 

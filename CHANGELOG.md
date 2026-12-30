@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0-m3 (test version)
+
+- Add your own devices with one or more pictures each, such as front and back.
+- Mark controls on the pictures, with a name and an input for each direction or position.
+- Select a control to see its actions, or an action to see every control for it.
+- Choose which action labels are shown, by category or one at a time.
+- Create, rename, recolour, reorder and delete categories, and choose the categories of an action.
+
+Upgrade: change the image version. Existing content is kept. Do not go back to 0.3.0-m2 after adding hardware except for testing; it ignores the `hardware` folder.
+
 ## 0.3.0-m2 (test version)
 
 - Import DCS "Make HTML" reports and `.diff.lua` profiles, with a review before anything is saved.
@@ -8,7 +18,7 @@
 - Give actions your own alias and description.
 - Hide devices you do not use. This is remembered per browser.
 
-Editing categories follows in M3. Changing bindings and exporting profiles follow in M7.
+Changing bindings and exporting profiles follow in M7.
 
 Upgrade: change the image version. Existing content is kept.
 

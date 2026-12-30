@@ -12,6 +12,9 @@ aircraft/<id>/
   devices/<id>.json           assignments and changes on one DCS device
   devices/<id>.report.html    newest report, exactly as supplied
   devices/<id>.diff.lua       newest profile, exactly as supplied
+hardware/<id>/
+  device.json                 one physical device, shared by all aircraft
+  images/<id>.png             pictures, exactly as supplied (.png, .jpg or .webp)
 .flightbinder/                temporary work, never content
 ```
 
@@ -54,15 +57,27 @@ An assignment has a `key`, optional `modifiers` and an optional `filter` with th
 
 The bindings shown in the app are combined from these files on every request. Imports never change `actions.json`. They change `categories.json` only to add new commands and accepted new groups.
 
-The schemas are defined in `src/shared/aircraft.ts` and `src/shared/dcs.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
+### Hardware
 
-Folders under `aircraft` that are not named with a UUID are ignored. A damaged aircraft file is reported in the app and left unchanged.
+`hardware/<id>/device.json` holds one device:
+
+| Field | Content |
+| --- | --- |
+| `name`, `dcsDevice` | Your name, and the exact DCS device it belongs to. A macropad uses `Keyboard`. |
+| `controls` | Physical controls with a name and `inputs`. Each input has a `name`, such as "Up", and the `combo` DCS receives. No `combo` means it sends nothing or is not known. |
+| `views` | Pictures or blank canvases, with their size in pixels and `markers`. A marker places a `control`, or one `input` of it, using fractions of the view. A control can have markers in several views. |
+
+A layout contains no actions. Bindings are matched by DCS device and input for the selected aircraft, so moving or renaming a control cannot change a binding. Replaced pictures are deleted after the new layout is saved.
+
+The schemas are defined in `src/shared/aircraft.ts`, `src/shared/hardware.ts` and `src/shared/dcs.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
+
+Folders under `aircraft` and `hardware` that are not named with a UUID are ignored. A damaged file is reported in the app and left unchanged.
 
 ## Saving
 
 - One file: write a temporary file beside it, flush it, then replace the original.
 - Several files: stage them in `.flightbinder/commit`, then write `journal.json`. Before the journal exists nothing has changed. After it exists, the next start finishes the change.
-- Removing an aircraft moves its folder into `.flightbinder`, then deletes it permanently. An interrupted deletion finishes at the next start.
+- Removing an aircraft or device moves its folder into `.flightbinder`, then deletes it permanently. An interrupted deletion finishes at the next start.
 - At startup, FlightBinder empties `.flightbinder` and otherwise removes only its own leftover temporary files, named `.<file>.<uuid>.tmp`.
 - To save an edit, the browser sends back the version it opened, a hash of the file. If the file has changed since, the save is refused and the newer content returned.
 
@@ -74,7 +89,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 
 | Format | Introduced | Change |
 | --- | --- | --- |
-| 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files without changing existing ones. |
+| 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3 the hardware files, without changing existing ones. |
 
 ## Version control
 
@@ -82,4 +97,4 @@ If you keep this folder in your own Git repository, ignore `.flightbinder/` and 
 
 ## Browser preferences
 
-The last aircraft and sidebar state are stored in the browser, not in this folder.
+The last aircraft, sidebar state, hidden devices, chosen views and label choices are stored in the browser, not in this folder.

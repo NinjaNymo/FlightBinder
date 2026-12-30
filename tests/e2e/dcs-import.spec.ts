@@ -11,7 +11,7 @@ async function openActions(page: Page, url: string) {
   await page.getByRole('link', { name: 'Actions & Bindings' }).click()
 }
 async function review(page: Page, files: ReturnType<typeof reports>) {
-  await page.getByRole('button', { name: 'Import DCS files' }).click()
+  await page.getByRole('button', { name: /^Import( DCS files)?$/ }).click()
   const dialog = page.getByRole('dialog')
   await dialog.getByLabel('HTML reports and Lua profiles').setInputFiles(files)
   await expect(dialog.getByRole('checkbox', { name: /These files are for/ })).toBeVisible()

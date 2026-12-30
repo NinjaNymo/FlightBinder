@@ -1,17 +1,22 @@
 import { X } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { shortDeviceName } from '../../dcs/combos.ts'
+import { inputLabel, locate } from '../../hardware/resolve.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
+import type { HardwareDevice } from '../../shared/hardware.ts'
 import { api, ApiError, messageOf } from '../api.ts'
+import { ChooseCategoriesDialog } from './CategoryDialogs.tsx'
 import { Combo, customModifiers } from './Combo.tsx'
 import { Notice } from './Notice.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
-type Props = { aircraftId: string; data: Bindings; action: Action; refresh: () => Promise<Bindings>; onClose: () => void }
+type Props = { aircraftId: string; data: Bindings; action: Action; refresh: () => Promise<Bindings>; onClose: () => void; hardware?: HardwareDevice[]; onShowHardware?: () => void }
 
-export function ActionDetails({ aircraftId, data, action, refresh, onClose }: Props) {
+export function ActionDetails({ aircraftId, data, action, refresh, onClose, hardware = [], onShowHardware }: Props) {
   const [editing, setEditing] = useState(false)
+  const [grouping, setGrouping] = useState(false)
+  const located = action.bindings.some((binding) => locate(binding, data, hardware).length > 0)
   const categories = data.categories.filter(({ id }) => action.categories.includes(id))
   const withBindings = data.devices.filter(({ id }) => [...action.bindings, ...action.removed].some((item) => item.device === id))
   const partial = data.devices.filter((device) => !device.reportImportedAt)
@@ -31,7 +36,8 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose }: Pr
         <Notice title="Not in the newest reports"><p>DCS no longer listed this command. It is kept so nothing that refers to it breaks.</p></Notice>
       )}
       {action.description && <p className="text-sm break-words whitespace-pre-wrap">{action.description}</p>}
-      <div>
+      <div className="flex flex-wrap gap-2">
+        {onShowHardware && located && <Button onClick={onShowHardware}>Show on hardware</Button>}
         <Button variant="outline" onClick={() => setEditing(true)}>Edit alias and description</Button>
       </div>
 
@@ -46,6 +52,7 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose }: Pr
             ))}
           </ul>
         ) : <p className="text-sm text-muted">Uncategorized</p>}
+        <button type="button" className="mt-2 cursor-pointer text-sm text-accent underline" onClick={() => setGrouping(true)}>Choose categories</button>
       </Part>
 
       <Part title="Current bindings">
@@ -63,6 +70,10 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose }: Pr
                   <div key={index} className="mt-1">
                     {index > 0 && <span className="mr-2 text-sm text-muted">or</span>}
                     <Combo combo={binding} />
+                    {locate(binding, data, hardware).map(({ device: item, control, input }) => (
+                      <span key={input.id} className="ml-2 text-sm">{inputLabel(control, input)}{item.name !== shortDeviceName(device.dcsName) && <span className="text-muted"> ({item.name})</span>}</span>
+                    ))}
+                    {hardware.some((item) => item.dcsDevice === device.dcsName) && !locate(binding, data, hardware).length && <span className="ml-2 text-sm text-muted">Location not marked</span>}
                     {binding.filter && (
                       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
                         {Object.entries(binding.filter).map(([name, value]) => (
@@ -94,6 +105,7 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose }: Pr
 
       <Part title="DCS identifier"><p className="font-mono text-xs break-all text-muted">{action.id}</p></Part>
 
+      {grouping && <ChooseCategoriesDialog aircraftId={aircraftId} data={data} action={action} refresh={refresh} onClose={() => setGrouping(false)} />}
       {editing && (
         <EditDetails aircraftId={aircraftId} action={action} refresh={refresh} onClose={() => setEditing(false)} />
       )}

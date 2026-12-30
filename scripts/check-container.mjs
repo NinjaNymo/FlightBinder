@@ -6,6 +6,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { keyboardReport, upload } from '../tests/support/dcs-samples.ts'
+import { png } from '../tests/support/images.ts'
 
 const image = process.argv[2] ?? 'flightbinder:check'
 const id = `flightbinder-check-${process.pid}`
@@ -43,9 +44,9 @@ function logs(name) {
 }
 
 /** Calls the API from inside the container, as the interface would. */
-function api(name, url, body) {
+function api(name, url, body, method = 'POST') {
   const options = body && {
-    method: 'POST',
+    method,
     headers: { origin: 'http://127.0.0.1:8765', 'content-type': 'application/json', 'x-flightbinder-request': '1' },
     body: JSON.stringify(body),
   }
@@ -92,6 +93,15 @@ try {
   api(offline, `/api/aircraft/${saved.id}/import`, { files: uploads, basis, pairings: [], newCategories: [] })
   const imported = api(offline, `/api/aircraft/${saved.id}/bindings`)
   assert.equal(imported.actions.length, 6)
+  const { id: device, version: deviceVersion } = api(offline, '/api/hardware', { name: 'Example Pad', dcsDevice: 'Keyboard' })
+  const view = { id: 'new-1', name: 'Front', width: 30, height: 20, image: 'new-2', markers: [] }
+  api(offline, `/api/hardware/${device}`, {
+    version: deviceVersion,
+    device: { name: 'Example Pad', dcsDevice: 'Keyboard', controls: [], views: [view] },
+    images: [{ id: 'new-2', content: png(30, 20).toString('base64') }],
+  }, 'PUT')
+  const hardware = api(offline, '/api/hardware')
+  assert.equal(hardware.devices[0].views.length, 1)
   docker('stop', offline)
   assert.equal(docker('inspect', '--format', '{{.State.ExitCode}}', offline), '0', 'the container did not stop cleanly')
   docker('rm', offline)
@@ -100,7 +110,8 @@ try {
   await waitFor(replacement, 'healthy')
   assert.deepEqual(api(replacement, '/api/aircraft'), { aircraft: [saved], problems: [] })
   assert.deepEqual(api(replacement, `/api/aircraft/${saved.id}/bindings`), imported)
-  assert.deepEqual(readdirSync(data).sort(), ['aircraft', 'library.json'])
+  assert.deepEqual(api(replacement, '/api/hardware'), hardware)
+  assert.deepEqual(readdirSync(data).sort(), ['aircraft', 'hardware', 'library.json'])
   console.log('PASS  keeps content when the container is replaced')
 
   const files = docker('run', '--rm', '--entrypoint', 'find', image, '/app', '-path', '/app/node_modules', '-prune', '-o', '-type', 'f', '-print').split('\n')

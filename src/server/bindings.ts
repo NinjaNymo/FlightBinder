@@ -4,6 +4,7 @@ import { findMismatches, type Reported } from '../dcs/match.ts'
 import { SCHEMA_VERSION } from '../shared/aircraft.ts'
 import { personalActionsFileSchema, type Action, type Bindings, type Catalogue, type DeviceFile, type personalDetailsSchema } from '../shared/dcs.ts'
 import type { z } from '../shared/zod.ts'
+import { categoriesVersion } from './categories.ts'
 import { byText, readDcsData, type DcsData } from './dcs-store.ts'
 import { RequestProblem } from './problem.ts'
 import { formatJson, writeFileSafely } from './storage/files.ts'
@@ -70,6 +71,7 @@ function resolve(data: DcsData): Bindings {
       unsupported: device.profile?.unsupported ?? [],
     })),
     categories: data.categories.categories,
+    categoriesVersion: categoriesVersion(data.categories),
     actions,
   }
 }

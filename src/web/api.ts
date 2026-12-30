@@ -1,5 +1,6 @@
 import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } from '../shared/aircraft.ts'
 import { bindingsSchema, importPreviewSchema, type Action, type ImportRequest } from '../shared/dcs.ts'
+import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
 import { statusSchema } from '../shared/status.ts'
 
 export class ApiError extends Error {
@@ -42,6 +43,14 @@ export const api = {
   bindings: async (aircraft: string) => bindingsSchema.parse(await request(`/api/aircraft/${aircraft}/bindings`)),
   saveActionDetails: (aircraft: string, action: Pick<Action, 'id' | 'version'>, alias: string, description: string) =>
     request(`/api/aircraft/${aircraft}/action-details`, 'PUT', { action: action.id, version: action.version, alias, description }),
+  saveCategories: (aircraft: string, version: string, categories: { id?: string; name: string; color: string }[]) =>
+    request(`/api/aircraft/${aircraft}/categories`, 'PUT', { version, categories }),
+  saveMembership: (aircraft: string, action: string, categories: string[], previous: string[]) =>
+    request(`/api/aircraft/${aircraft}/memberships`, 'PUT', { action, categories, previous }),
+  hardware: async () => hardwareListSchema.parse(await request('/api/hardware')),
+  createHardware: async (name: string, dcsDevice?: string) => hardwareDeviceSchema.parse(await request('/api/hardware', 'POST', { name, dcsDevice })),
+  saveHardware: (id: string, content: SaveHardware) => request(`/api/hardware/${id}`, 'PUT', content),
+  removeHardware: ({ id, version }: HardwareDevice) => request(`/api/hardware/${id}`, 'DELETE', { version }),
   previewImport: async (aircraft: string, files: ImportRequest['files']) =>
     importPreviewSchema.parse(await request(`/api/aircraft/${aircraft}/import-preview`, 'POST', { files })),
   acceptImport: (aircraft: string, content: ImportRequest) => request(`/api/aircraft/${aircraft}/import`, 'POST', content),

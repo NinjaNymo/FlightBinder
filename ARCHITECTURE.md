@@ -12,6 +12,9 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/server/storage/files.ts` | Interruption-safe file writes and recovery |
 | `src/server/storage/library.ts` | Opening, format versions, upgrades and one-at-a-time changes |
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
+| `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
+| `src/server/hardware.ts` | Device layouts and pictures |
+| `src/server/categories.ts` | Category editing |
 | `src/server/dcs-import.ts` | Import preview and acceptance |
 | `src/server/bindings.ts` | Resolves current bindings and saves personal action details |
 | `src/server/dcs-store.ts` | Reads the stored DCS data |
@@ -23,7 +26,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `tests` | Unit and browser tests with generated data |
 | `scripts` | Check commands |
 
-Later milestones add hardware (M3) and procedures (M4) as separate modules. The procedure format will have one definition in `src/shared`.
+M4 adds procedures as a separate module. The procedure format will have one definition in `src/shared`.
 
 ## Startup
 
@@ -40,7 +43,15 @@ Every request must use an address from `FLIGHTBINDER_ALLOWED_HOSTS`, `localhost`
 
 A preview analyses the chosen files and stores nothing. Accepting sends the same files again with the chosen pairings. The server repeats the whole analysis, refuses mismatches, and refuses if the stored content changed since the preview. All files are then saved as one change. If that change is interrupted, content stays unavailable until a restart completes it.
 
+## Hardware
+
+A layout is edited as a draft in the browser and saved as a whole, with any new pictures. New parts carry temporary identifiers, which the server replaces with permanent ones.
+
+Layouts know devices and inputs, not actions. `src/hardware/resolve.ts` matches them with the selected aircraft's bindings. An input that sends a whole combination, like a macropad key, matches that combination. Otherwise its main key matches, and the modifiers are shown as "Hold".
+
 ## Views and tabs
+
+While an editor has unsaved changes, leaving it needs confirmation.
 
 The address holds the section and aircraft, so each tab keeps its own view through a reload. An address without a view is a fresh launch: it opens Procedures for the last aircraft used in that browser. An unknown aircraft is reported, never replaced by another.
 
@@ -62,5 +73,7 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | Several files change through a journal | Either all or none of the change survives an interruption, without copying large media. |
 | DCS reports are read with a strict pattern, not an HTML parser | DCS does not escape names, so an HTML parser could alter them. A changed format is refused instead of misread. |
 | Lua profiles are read by a small data parser | No Lua code can run and no Lua dependency is needed. |
-| Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for small text files. |
+| Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for these file sizes. |
+| Pictures are recognised by their content, and SVG is refused | An SVG can contain scripts. Pictures are stored unchanged and served with a fixed type. |
+| The security policy allows `blob:` images | Needed to show a chosen picture before it is saved. |
 | Images are built for `amd64` only | This is the Unraid platform. ARM hosts are not supported yet. |

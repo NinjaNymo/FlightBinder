@@ -1,53 +1,30 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { shortDeviceName } from '../../dcs/combos.ts'
+import { UNCATEGORIZED } from '../../hardware/visibility.ts'
 import type { Aircraft } from '../../shared/aircraft.ts'
 import type { Action, Binding, Bindings, Device } from '../../shared/dcs.ts'
-import { api, messageOf } from '../api.ts'
+import { api } from '../api.ts'
+import { isTextList, useLoaded, usePreference } from '../hooks.ts'
 import { cn } from '../lib/utils.ts'
-import { preference, type Route } from '../navigation.ts'
+import type { Route } from '../navigation.ts'
 import { ActionDetails } from './ActionDetails.tsx'
+import { EditCategoriesDialog } from './CategoryDialogs.tsx'
 import { Combo } from './Combo.tsx'
 import { ImportDialog } from './ImportDialog.tsx'
 import { Notice } from './Notice.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
-const UNCATEGORIZED = 'none'
 type Status = 'all' | 'assigned' | 'unassigned'
 
-function readHidden(key: string): string[] {
-  try {
-    const value: unknown = JSON.parse(preference.get(key) ?? '[]')
-    return Array.isArray(value) ? value.filter((item) => typeof item === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Aircraft; route: Route; navigate: (route: Route) => void }) {
-  const [data, setData] = useState<Bindings>()
-  const [problem, setProblem] = useState<string>()
-  const [dialog, setDialog] = useState<'import' | 'devices'>()
+  const { data, problem, refresh, retry } = useLoaded(aircraft.id, () => api.bindings(aircraft.id))
+  const hardware = useLoaded('hardware', api.hardware)
+  const [dialog, setDialog] = useState<'import' | 'devices' | 'categories'>()
   const [text, setText] = useState('')
   const [category, setCategory] = useState('')
   const [status, setStatus] = useState<Status>('all')
-  const hiddenKey = `hiddenDevices.${aircraft.id}`
-  const [hidden, setHidden] = useState(() => readHidden(hiddenKey))
-
-  const refresh = useCallback(async () => {
-    const loaded = await api.bindings(aircraft.id)
-    setData(loaded)
-    setProblem(undefined)
-    return loaded
-  }, [aircraft.id])
-
-  useEffect(() => {
-    refresh().catch((error) => setProblem(messageOf(error)))
-    // Picks up an import made on another computer. If that fails, the current view stays.
-    const update = () => void refresh().catch(() => {})
-    addEventListener('focus', update)
-    return () => removeEventListener('focus', update)
-  }, [refresh])
+  const [hidden, setHidden] = usePreference(`hiddenDevices.${aircraft.id}`, [], isTextList)
 
   const shown = useMemo(() => {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
@@ -65,7 +42,7 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
     return (
       <Notice title="The bindings could not be loaded">
         <p>{problem}</p>
-        <Button variant="outline" className="mt-3" onClick={() => refresh().catch((error) => setProblem(messageOf(error)))}>Try again</Button>
+        <Button variant="outline" className="mt-3" onClick={retry}>Try again</Button>
       </Notice>
     )
   }
@@ -77,7 +54,7 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
       onClose={() => setDialog(undefined)}
       onImported={() => {
         setDialog(undefined)
-        refresh().catch((error) => setProblem(messageOf(error)))
+        retry()
       }}
     />
   )
@@ -117,7 +94,7 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
         </div>
         {!axes && (
           <>
-            <input type="search" aria-label="Search actions" placeholder="Search name or alias" value={text} onChange={(event) => setText(event.target.value)} className={cn(control, 'w-52')} />
+            <input type="search" aria-label="Search actions" placeholder="Search name or alias" value={text} onChange={(event) => setText(event.target.value)} className={cn(control, 'w-48')} />
             <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className={cn(control, 'w-40')}>
               <option value="">All categories</option>
               {data.categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -131,8 +108,9 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
           </>
         )}
         <div className="ml-auto flex gap-2">
+          <Button variant="outline" onClick={() => setDialog('categories')}>Categories</Button>
           <Button variant="outline" onClick={() => setDialog('devices')}>Imported files</Button>
-          <Button onClick={() => setDialog('import')}>Import DCS files</Button>
+          <Button onClick={() => setDialog('import')}>Import</Button>
         </div>
       </div>
 
@@ -146,7 +124,6 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
               onChange={(event) => {
                 const next = event.target.checked ? hidden.filter((name) => name !== device.dcsName) : [...hidden, device.dcsName]
                 setHidden(next)
-                preference.set(hiddenKey, JSON.stringify(next))
               }}
             />
             {shortDeviceName(device.dcsName)}
@@ -168,11 +145,12 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
           <ActionTable data={data} shown={shown} devices={devices} onSelect={(actionId) => go({ actionId })} selected={selected} />
         )}
         {selected && (
-          <ActionDetails key={selected.id} aircraftId={aircraft.id} data={data} action={selected} refresh={refresh} onClose={() => go({ actionId: undefined })} />
+          <ActionDetails key={selected.id} aircraftId={aircraft.id} data={data} action={selected} refresh={refresh} hardware={hardware.data?.devices} onShowHardware={() => navigate({ section: 'hardware', aircraftId: aircraft.id, actionId: selected.id })} onClose={() => go({ actionId: undefined })} />
         )}
       </div>
 
       {importDialog}
+      {dialog === 'categories' && <EditCategoriesDialog aircraftId={aircraft.id} data={data} refresh={refresh} onClose={() => setDialog(undefined)} />}
       {dialog === 'devices' && <ImportedFiles devices={data.devices} onClose={() => setDialog(undefined)} />}
     </div>
   )

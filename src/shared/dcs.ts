@@ -104,6 +104,8 @@ export const bindingsSchema = z.object({
     }),
   ),
   categories: categoriesFileSchema.shape.categories,
+  /** Identifies the saved list of categories, to detect stale edits. */
+  categoriesVersion: z.string(),
   actions: z.array(
     z.object({
       id: z.string(),
@@ -131,6 +133,26 @@ export const personalDetailsSchema = z.strictObject({
   version: z.string(),
   alias: z.string().trim().max(80, 'Use 80 characters or fewer for the alias.'),
   description: z.string().trim().max(5000, 'Use 5,000 characters or fewer for the description.'),
+})
+
+export const categoriesSaveSchema = z.strictObject({
+  version: z.string(),
+  categories: z
+    .array(
+      z.strictObject({
+        /** Absent for a new category. */
+        id: z.uuid().optional(),
+        name: z.string().trim().min(1, 'Enter a name for every category.').max(80, 'Use 80 characters or fewer.'),
+        color: z.string().regex(/^#[0-9a-f]{6}$/),
+      }),
+    )
+    .max(200),
+})
+export const membershipSaveSchema = z.strictObject({
+  action: z.string(),
+  categories: z.array(z.uuid()),
+  /** What the pilot saw, to detect stale edits. */
+  previous: z.array(z.uuid()),
 })
 
 // --- Import ---
