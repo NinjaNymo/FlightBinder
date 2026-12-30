@@ -78,6 +78,13 @@ test('finishes a set interrupted halfway through', async () => {
   expect(await snapshot()).toEqual({ 'a.json': 'new a', [path.join('folder', 'b.json')]: 'new b' })
 })
 
+test('finishes a removal that was interrupted', async () => {
+  await mkdir(at('.flightbinder/removed-example'), { recursive: true })
+  await writeFile(at('.flightbinder/removed-example/a.json'), 'x')
+  await recoverChanges(root)
+  expect(await readdir(root)).toEqual([])
+})
+
 test('refuses to write outside the content folder', async () => {
   await expect(writeFilesTogether(root, [{ path: '../outside.json', content: 'x' }])).rejects.toThrow('outside')
   expect(existsSync(at('../outside.json'))).toBe(false)

@@ -78,6 +78,24 @@ test('refuses duplicate, empty and oversized names', async () => {
   expect((await list()).aircraft).toHaveLength(1)
 })
 
+test('removes only the chosen aircraft, and only if it has not changed', async () => {
+  const kept = (await add('Kept')).json<Aircraft>()
+  const opened = (await add('Unwanted')).json<Aircraft>()
+  const newer = (await rename(opened.id, 'Changed', opened.version)).json<Aircraft>()
+  const remove = (id: string, version: string, extra = {}) =>
+    app.inject({ method: 'DELETE', url: `/api/aircraft/${id}`, headers: { ...headers, ...extra }, payload: { version } })
+
+  expect((await remove(opened.id, opened.version)).json().error).toMatchObject({ code: 'stale', current: newer })
+  expect((await remove(opened.id, newer.version, { origin: 'http://evil.example' })).statusCode).toBe(403)
+  expect((await list()).aircraft).toEqual([newer, kept])
+
+  expect((await remove(opened.id, newer.version)).statusCode).toBe(204)
+  expect((await list()).aircraft).toEqual([kept])
+  expect((await folder.snapshot()).filter(([file]) => file!.includes(opened.id) || file!.includes('removed-'))).toEqual([])
+  expect((await remove(opened.id, newer.version)).statusCode).toBe(404)
+  expect((await remove('..%2f..%2foutside', newer.version)).statusCode).toBe(404)
+})
+
 test('refuses unknown and unsafe identifiers', async () => {
   for (const id of ['6f1c2f0e-3c1b-4b57-9f0a-0d6c1f7f2a11', '..%2f..%2foutside']) {
     expect((await rename(id, 'Name', 'x')).statusCode).toBe(404)

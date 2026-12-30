@@ -12,7 +12,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown): Promise<unknown> {
+async function request(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown): Promise<unknown> {
   let response: Response
   try {
     response = await fetch(path, {
@@ -37,6 +37,7 @@ export const api = {
   createAircraft: async (name: string) => aircraftSchema.parse(await request('/api/aircraft', 'POST', { name })),
   renameAircraft: async ({ id, version }: Aircraft, name: string) =>
     aircraftSchema.parse(await request(`/api/aircraft/${id}`, 'PUT', { name, version })),
+  removeAircraft: ({ id, version }: Aircraft) => request(`/api/aircraft/${id}`, 'DELETE', { version }),
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')

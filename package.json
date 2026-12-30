@@ -1,6 +1,6 @@
 {
   "name": "flightbinder",
-  "version": "0.2.0-m1",
+  "version": "0.2.0-m1.1",
   "description": "Aircraft learning and control reference for DCS",
   "private": true,
   "type": "module",

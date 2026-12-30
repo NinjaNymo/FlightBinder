@@ -17,7 +17,7 @@ After 1.0: a 3D hardware view and an interactive cockpit reference, in either or
 
 ## Open
 
-- Whether pilots can remove an aircraft, and what happens to its content.
+- Editing from a second computer passes the automated tests. A pilot test on real hardware follows by M5.
 - Licence for the public repository.
 - The stable release workflow, which publishes `latest`, is built and rehearsed in M9.
 - M7 needs an example of a custom DCS modifier.

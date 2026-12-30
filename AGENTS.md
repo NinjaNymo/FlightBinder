@@ -5,6 +5,7 @@ These instructions apply to everyone changing FlightBinder, with or without an A
 ## Boundaries
 
 - **Private material never enters this repository.** That includes product handoff documents, DCS exports, hardware photos, real bindings, personal procedures, and values copied from them. Tests use generated examples only.
+- Ignored files in this folder may be a maintainer's private originals. Never run `git clean` with `-x` or `-X`.
 - Stage files by name and review `git diff --cached` before committing.
 - Runtime content belongs only in the configured data folder. Never fall back to another location.
 - The app works offline: no external fonts, scripts, telemetry, update checks or hosted services.

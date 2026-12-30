@@ -3,14 +3,14 @@ import { useCallback, useEffect, useState } from 'react'
 import type { Aircraft, AircraftList } from '../shared/aircraft.ts'
 import type { Status } from '../shared/status.ts'
 import { api, messageOf } from './api.ts'
-import { AddAircraftDialog, ManageAircraftDialog, RenameAircraftDialog } from './components/AircraftDialogs.tsx'
+import { AddAircraftDialog, ManageAircraftDialog, RemoveAircraftDialog, RenameAircraftDialog } from './components/AircraftDialogs.tsx'
 import { Notice } from './components/Notice.tsx'
 import { sectionTitles, Sidebar } from './components/Sidebar.tsx'
 import { Button } from './components/ui/button.tsx'
 import { Workspace } from './components/Workspace.tsx'
 import { preference, useRoute } from './navigation.ts'
 
-type OpenDialog = { kind: 'add' } | { kind: 'manage' } | { kind: 'rename'; aircraft: Aircraft }
+type OpenDialog = { kind: 'add' } | { kind: 'manage' } | { kind: 'rename' | 'remove'; aircraft: Aircraft }
 
 export function App() {
   const [status, setStatus] = useState<Status>()
@@ -182,6 +182,17 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
           onClose={() => setDialog(undefined)}
           onAdd={() => setDialog({ kind: 'add' })}
           onRename={(aircraft) => setDialog({ kind: 'rename', aircraft })}
+          onRemove={(aircraft) => setDialog({ kind: 'remove', aircraft })}
+        />
+      )}
+      {dialog?.kind === 'remove' && (
+        <RemoveAircraftDialog
+          aircraft={dialog.aircraft}
+          onClose={() => setDialog({ kind: 'manage' })}
+          onRemoved={() => {
+            if (dialog.aircraft.id === route.aircraftId) navigate({ section })
+            void closeAndRefresh(library.aircraft.length > 1 ? { kind: 'manage' } : undefined)
+          }}
         />
       )}
       {dialog?.kind === 'rename' && (

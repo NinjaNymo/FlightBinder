@@ -28,6 +28,8 @@ export const aircraftListSchema = z.object({
 export const createAircraftSchema = z.strictObject({ name: aircraftNameSchema })
 export const updateAircraftSchema = z.strictObject({ name: aircraftNameSchema, version: z.string() })
 
+export const removeAircraftSchema = z.strictObject({ version: z.string() })
+
 export const apiErrorSchema = z.object({
   error: z.object({ code: z.string(), message: z.string(), current: aircraftSchema.optional() }),
 })

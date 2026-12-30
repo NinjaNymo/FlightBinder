@@ -9,6 +9,7 @@ const buttonVariants = cva(
       variant: {
         primary: 'bg-accent text-canvas hover:bg-accent/85',
         outline: 'border border-line bg-panel hover:bg-raised',
+        danger: 'bg-danger text-canvas hover:bg-danger/85',
         ghost: 'text-muted hover:bg-raised hover:text-ink',
       },
       size: { default: 'h-9 px-4', icon: 'size-9' },

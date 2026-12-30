@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0-m1.1 (test version)
+
+- Remove an aircraft and everything stored with it, after a clear warning.
+
 ## 0.2.0-m1 (test version)
 
 - Add, rename and switch between aircraft.

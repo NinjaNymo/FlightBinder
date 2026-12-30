@@ -133,6 +133,27 @@ test('each browser keeps its own view and a stale edit cannot overwrite a newer 
   await secondContext.close()
 })
 
+test('removing an aircraft needs confirmation and leaves the others', async ({ page, app }, info) => {
+  await page.goto(app.url)
+  await addAircraft(page, 'Keep')
+  await addAircraft(page, 'Unwanted')
+  await page.getByRole('button', { name: 'Aircraft: Unwanted' }).click()
+  await page.getByRole('menuitem', { name: 'Manage aircraft' }).click()
+  await page.getByRole('button', { name: 'Remove Unwanted' }).click()
+  const warning = page.getByRole('dialog', { name: 'Remove aircraft?' })
+  await expect(warning.getByRole('alert')).toContainText('permanently deleted')
+  await expect(warning.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await page.screenshot({ path: info.outputPath('remove.png') })
+  await warning.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Remove Unwanted' }).click()
+  await warning.getByRole('button', { name: 'Remove permanently' }).click()
+  await expect(page.getByRole('button', { name: 'Remove Keep' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Remove Unwanted' })).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('heading', { name: 'Choose an aircraft' })).toBeVisible()
+  expect(await readdir(path.join(app.dataDir, 'aircraft'))).toHaveLength(1)
+})
+
 test('an unknown aircraft is never replaced silently', async ({ page, app }) => {
   await page.goto(app.url)
   await addAircraft(page, 'Example A')

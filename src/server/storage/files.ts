@@ -91,10 +91,24 @@ async function applyStagedChanges(root: string) {
   await rm(commitDir(root), { recursive: true, force: true })
 }
 
-/** Run at startup: finishes a committed change and discards an uncommitted one. */
+/**
+ * Removes a folder in one step by moving it out of the content first. If the
+ * process stops before the deletion finishes, `recoverChanges` completes it.
+ */
+export async function removeFolderSafely(root: string, relative: string) {
+  const folder = resolveInside(root, relative)
+  const removed = path.join(root, WORK_DIR, `removed-${randomUUID()}`)
+  await mkdir(path.dirname(removed), { recursive: true })
+  await rename(folder, removed)
+  await flushFolder(path.dirname(folder))
+  // The content is already gone from the library, so leftovers are not a failure.
+  await rm(removed, { recursive: true, force: true }).catch(() => {})
+}
+
+/** Run at startup: finishes a committed change, then discards all temporary work. */
 export async function recoverChanges(root: string) {
   if (existsSync(journalFile(root))) await applyStagedChanges(root)
-  else await rm(commitDir(root), { recursive: true, force: true })
+  await rm(path.join(root, WORK_DIR), { recursive: true, force: true })
 }
 
 /** Run at startup: removes temporary files left by interrupted saves, and nothing else. */

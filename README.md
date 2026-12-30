@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.2.0-m1 lets you add aircraft and explore the empty workspaces. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.2.0-m1.1 lets you add and remove aircraft and explore the empty workspaces. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.2.0-m1` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.2.0-m1.1` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.2.0-m1
+  ghcr.io/ninjanymo/flightbinder:v0.2.0-m1.1
 ```
 
 ## Network access

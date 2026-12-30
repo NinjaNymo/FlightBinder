@@ -70,6 +70,7 @@ export function ManageAircraftDialog(props: {
   onClose: () => void
   onAdd: () => void
   onRename: (aircraft: Aircraft) => void
+  onRemove: (aircraft: Aircraft) => void
 }) {
   return (
     <Dialog title="Manage aircraft" onClose={props.onClose}>
@@ -77,7 +78,10 @@ export function ManageAircraftDialog(props: {
         {props.aircraft.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-3 py-2">
             <span className="min-w-0 break-words">{item.name}</span>
-            <Button variant="outline" aria-label={`Rename ${item.name}`} onClick={() => props.onRename(item)}>Rename</Button>
+            <span className="flex shrink-0 gap-2">
+              <Button variant="outline" aria-label={`Rename ${item.name}`} onClick={() => props.onRename(item)}>Rename</Button>
+              <Button variant="outline" aria-label={`Remove ${item.name}`} onClick={() => props.onRemove(item)}>Remove</Button>
+            </span>
           </li>
         ))}
       </ul>
@@ -136,6 +140,43 @@ export function RenameAircraftDialog(props: { aircraft: Aircraft; onClose: () =>
           onSubmit={(name) => save(props.aircraft, name)}
         />
       )}
+    </Dialog>
+  )
+}
+
+export function RemoveAircraftDialog(props: { aircraft: Aircraft; onClose: () => void; onRemoved: () => void }) {
+  const [aircraft, setAircraft] = useState(props.aircraft)
+  const [problem, setProblem] = useState<string>()
+  const [removing, setRemoving] = useState(false)
+
+  async function remove() {
+    setRemoving(true)
+    setProblem(undefined)
+    try {
+      await api.removeAircraft(aircraft)
+      props.onRemoved()
+    } catch (error) {
+      // Show what would now be removed and ask again, instead of removing a newer version.
+      if (error instanceof ApiError && error.current) setAircraft(error.current)
+      setProblem(messageOf(error))
+      setRemoving(false)
+    }
+  }
+
+  return (
+    <Dialog title="Remove aircraft?" onClose={props.onClose}>
+      <Notice title="This cannot be undone">
+        <p>
+          <strong className="break-words">{aircraft.name}</strong> and everything stored with it will be permanently deleted for
+          everyone using this FlightBinder, including its procedures, bindings and cockpit references.
+        </p>
+        <p className="mt-2">Other aircraft and your hardware layouts are not affected. FlightBinder does not keep a backup.</p>
+      </Notice>
+      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
+      <Actions>
+        <Button variant="outline" autoFocus onClick={props.onClose}>Cancel</Button>
+        <Button variant="danger" disabled={removing} onClick={() => void remove()}>Remove permanently</Button>
+      </Actions>
     </Dialog>
   )
 }

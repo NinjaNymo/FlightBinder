@@ -1,9 +1,9 @@
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
-import { createAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
+import { createAircraftSchema, removeAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
 import type { Status } from '../shared/status.ts'
 import { z } from '../shared/zod.ts'
-import { createAircraft, listAircraft, renameAircraft, RequestProblem } from './aircraft.ts'
+import { createAircraft, listAircraft, removeAircraft, renameAircraft, RequestProblem } from './aircraft.ts'
 import { addRequestGuard } from './request-guard.ts'
 import type { Library } from './storage/library.ts'
 
@@ -74,6 +74,12 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
   app.put<{ Params: { id: string } }>('/api/aircraft/:id', async (request) => {
     const { name, version } = updateAircraftSchema.parse(request.body)
     return renameAircraft(requireLibrary(), request.params.id, name, version)
+  })
+
+  app.delete<{ Params: { id: string } }>('/api/aircraft/:id', async (request, reply) => {
+    const { version } = removeAircraftSchema.parse(request.body)
+    await removeAircraft(requireLibrary(), request.params.id, version)
+    return reply.code(204).send()
   })
 
   app.register(fastifyStatic, { root: webDir })

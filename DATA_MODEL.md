@@ -42,7 +42,8 @@ Folders under `aircraft` that are not named with a UUID are ignored. A damaged a
 
 - One file: write a temporary file beside it, flush it, then replace the original.
 - Several files: stage them in `.flightbinder/commit`, then write `journal.json`. Before the journal exists nothing has changed. After it exists, the next start finishes the change.
-- At startup, FlightBinder removes only its own leftover temporary files, named `.<file>.<uuid>.tmp`.
+- Removing an aircraft moves its folder into `.flightbinder`, then deletes it permanently. An interrupted deletion finishes at the next start.
+- At startup, FlightBinder empties `.flightbinder` and otherwise removes only its own leftover temporary files, named `.<file>.<uuid>.tmp`.
 - To save an edit, the browser sends back the version it opened, a hash of the file. If the file has changed since, the save is refused and the newer content returned.
 
 Only one FlightBinder container may use a folder at a time. Edit files by hand only while the container is stopped.

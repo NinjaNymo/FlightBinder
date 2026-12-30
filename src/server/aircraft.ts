@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { aircraftFileSchema, SCHEMA_VERSION, type Aircraft, type AircraftList } from '../shared/aircraft.ts'
-import { formatJson, writeFileSafely } from './storage/files.ts'
+import { formatJson, removeFolderSafely, writeFileSafely } from './storage/files.ts'
 import { aircraftFolders, explain, type Library } from './storage/library.ts'
 
 /** An expected refusal, with a message for the pilot. */
@@ -63,16 +63,29 @@ export function createAircraft(library: Library, name: string): Promise<Aircraft
   })
 }
 
+/** Reads the aircraft and refuses to continue if it changed after `version` was opened. */
+async function requireCurrent(library: Library, id: string, version: string) {
+  if (!(await aircraftFolders(library.root)).includes(id)) {
+    throw new RequestProblem(404, 'not-found', 'This aircraft is no longer in the library.')
+  }
+  const current = await read(library, id)
+  if (current.version !== version) {
+    throw new RequestProblem(409, 'stale', 'This aircraft was changed somewhere else.', current)
+  }
+}
+
 export function renameAircraft(library: Library, id: string, name: string, version: string): Promise<Aircraft> {
   return library.change(async () => {
-    if (!(await aircraftFolders(library.root)).includes(id)) {
-      throw new RequestProblem(404, 'not-found', 'This aircraft is no longer in the library.')
-    }
-    const current = await read(library, id)
-    if (current.version !== version) {
-      throw new RequestProblem(409, 'stale', 'This aircraft was changed somewhere else.', current)
-    }
+    await requireCurrent(library, id, version)
     await requireFreeName(library, name, id)
     return save(library, id, name)
+  })
+}
+
+/** Permanently removes the aircraft and everything stored with it. */
+export function removeAircraft(library: Library, id: string, version: string): Promise<void> {
+  return library.change(async () => {
+    await requireCurrent(library, id, version)
+    await removeFolderSafely(library.root, `aircraft/${id}`)
   })
 }
