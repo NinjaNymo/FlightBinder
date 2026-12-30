@@ -28,7 +28,7 @@ export function addRequestGuard(app: FastifyInstance, allowedHosts: Set<string>)
     if (READ_METHODS.has(request.method)) return
     const sameOrigin = request.headers.origin?.toLowerCase() === `http://${host}`
     if (!sameOrigin || request.headers[WRITE_HEADER] !== '1') {
-      return reply.code(403).send({ error: 'Changes are only accepted from the FlightBinder interface.' })
+      return reply.code(403).send({ error: { code: 'refused', message: 'Changes are only accepted from the FlightBinder interface.' } })
     }
   })
 }

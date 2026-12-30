@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.1.0-m0 only checks the installation. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.2.0-m1 lets you add aircraft and explore the empty workspaces. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.1.0-m0` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.2.0-m1` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -30,7 +30,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
 
 4. Select **Apply**, then open `http://192.168.1.50:8765` from any computer on your network.
 
-The page should show the version and **Storage ready**.
+The page should offer to add your first aircraft. If the content folder cannot be used, it explains why.
 
 Use the tag `dev` instead of a version to follow the newest test version. There is no stable release yet, so `latest` does not exist.
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.1.0-m0
+  ghcr.io/ninjanymo/flightbinder:v0.2.0-m1
 ```
 
 ## Network access
@@ -67,13 +67,13 @@ FlightBinder has no login. Anyone who can reach it can use it, so keep it on a t
 
 1. Read [CHANGELOG.md](CHANGELOG.md) for upgrade notes.
 2. In Unraid, change the version in **Repository** and select **Apply**. If you use `dev`, choose **Check for Updates** and then update the container.
-3. Reload the page and check the version.
+3. Reload the page and check the version in **Settings**.
 
 Keep the same folder and port mapping. Never run two versions on the same content folder.
 
 ## Your content
 
-Everything you create is stored in the folder mapped to `/data`. FlightBinder does not make backups. To copy or maintain the folder yourself, stop the container first.
+Everything you create is stored as readable files in the folder mapped to `/data`, described in [DATA_MODEL.md](DATA_MODEL.md). The selected aircraft and page are remembered separately by each browser. FlightBinder does not make backups. To copy or maintain the folder yourself, stop the container first.
 
 ## Troubleshooting
 
@@ -83,6 +83,9 @@ Everything you create is stored in the folder mapped to `/data`. FlightBinder do
 | "Permission denied" | Give the user and group named in the message read and write access to the host folder. |
 | "The folder does not exist" | Add the path mapping to `/data`. |
 | "mapped as read-only" | Change the path's access mode to Read/Write. |
+| "This content uses format …" | The content was saved by a newer version. Install that version or a newer one. |
+| "Changed somewhere else" | Someone saved the same aircraft while you were editing. Choose which name to keep. |
+| "Some aircraft could not be read" | The named file is damaged. Correct it or restore it from your own copy. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |
 

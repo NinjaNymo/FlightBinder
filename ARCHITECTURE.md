@@ -8,25 +8,33 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | --- | --- |
 | `src/server/main.ts` | Startup and shutdown |
 | `src/server/config.ts` | Environment settings |
-| `src/server/storage-check.ts` | Startup check of the content folder |
+| `src/server/storage/check.ts` | Startup check of the content folder |
+| `src/server/storage/files.ts` | Interruption-safe file writes and recovery |
+| `src/server/storage/library.ts` | Opening, format versions, upgrades and one-at-a-time changes |
+| `src/server/aircraft.ts` | Aircraft records and stale-edit detection |
 | `src/server/request-guard.ts` | Approved addresses and same-origin writes |
 | `src/server/app.ts` | HTTP routes, security headers and web files |
 | `src/shared` | Zod schemas used by server and browser |
-| `src/web` | React interface |
+| `src/web` | React interface; `components/ui` holds shadcn/ui-style components |
 | `tests` | Unit and browser tests with generated data |
 | `scripts` | Check commands |
 
-Later milestones add storage and migrations (M1), DCS file handling (M2), hardware (M3) and procedures (M4) as separate modules. The procedure format will have one definition in `src/shared`.
+Later milestones add DCS file handling (M2), hardware (M3) and procedures (M4) as separate modules. The procedure format will have one definition in `src/shared`.
 
 ## Startup
 
 1. Read and validate the settings. Invalid settings stop the server with an explanation.
 2. Check that the content folder supports create, write, flush, rename, read and remove, using a uniquely named temporary file.
-3. Serve the app. If the check failed, the page and log explain why and the container reports itself unhealthy. Later milestones must refuse every save in this state.
+3. Finish or discard an interrupted change, then create, check or upgrade the library.
+4. Serve the app. If a storage step failed, the page and log explain why, the container reports itself unhealthy, and content requests are refused.
 
 ## Requests
 
 Every request must use an address from `FLIGHTBINDER_ALLOWED_HOSTS`, `localhost` or `127.0.0.1`. Writes also need an `Origin` equal to that address over HTTP and the header `X-FlightBinder-Request: 1`. No cross-origin access is granted.
+
+## Views and tabs
+
+The address holds the section and aircraft, so each tab keeps its own view through a reload. An address without a view is a fresh launch: it opens Procedures for the last aircraft used in that browser. An unknown aircraft is reported, never replaced by another.
 
 ## Decisions
 
@@ -39,5 +47,9 @@ Every request must use an address from `FLIGHTBINDER_ALLOWED_HOSTS`, `localhost`
 | Request guard exists before any write route | Installation settings stay the same when editing arrives in M1. |
 | System fonts | Offline and small. Appearance differs slightly between operating systems. |
 | Schemas import Zod from `src/shared/zod.ts`, which turns off generated code | Allows a content security policy without `unsafe-eval`. |
-| shadcn/ui is added with the first interactive components | M0 has none. |
+| shadcn/ui components are written into the project, using Radix | Only the parts in use are included. |
+| The security policy allows inline styles | Radix menus and dialogs need them. Scripts and all external content stay blocked. |
+| Record versions are hashes of the saved file | Files stay free of counters, and edits made outside the app are detected too. |
+| The library is read from disk for each request | The files remain the only source of truth. An index can be added if size requires it. |
+| Several files change through a journal | Either all or none of the change survives an interruption, without copying large media. |
 | Images are built for `amd64` only | This is the Unraid platform. ARM hosts are not supported yet. |

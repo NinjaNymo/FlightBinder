@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { checkStorage } from '../../src/server/storage-check.ts'
+import { checkStorage } from '../../src/server/storage/check.ts'
 import { createGeneratedLibrary } from '../support/library.ts'
 
 let library: Awaited<ReturnType<typeof createGeneratedLibrary>>

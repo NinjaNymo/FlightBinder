@@ -11,6 +11,8 @@ These instructions apply to everyone changing FlightBinder, with or without an A
 - The app never reads or writes DCS folders. Pilots supply and download files themselves.
 - No accounts, built-in backups, Git synchronization or in-app updater.
 - Reads never change data. Every write must pass the request guard.
+- Change stored content only inside `library.change`, using `writeFileSafely` for one file or `writeFilesTogether` for a set. Editable records carry a version so stale saves are refused.
+- A change to a stored format needs a new `SCHEMA_VERSION`, a migration with tests and an update to `DATA_MODEL.md`.
 - The browser runs over plain HTTP on a LAN. Do not use features that need a secure context, such as `crypto.randomUUID`. Create persistent identifiers on the server.
 - Keep dependencies few and commit `package-lock.json`.
 
@@ -46,5 +48,5 @@ Update these with the change they describe.
 | `ARCHITECTURE.md` | Modules, dependencies and decisions |
 | `CHANGELOG.md` | User-visible changes and upgrade notes |
 | `ROADMAP.md` | Milestones and open decisions |
-| `DATA_MODEL.md` | Stored formats, from M1 |
+| `DATA_MODEL.md` | Stored formats and migrations |
 | `DCS_INTEGRATION.md` | DCS file formats, from M2 |

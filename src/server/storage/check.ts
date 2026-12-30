@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { open, readFile, rename, rm, stat } from 'node:fs/promises'
 import path from 'node:path'
-import type { StorageStatus } from '../shared/status.ts'
+import type { StorageStatus } from '../../shared/status.ts'
 
 /**
  * Checks that the mapped folder supports everything a safe save needs.

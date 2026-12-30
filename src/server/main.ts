@@ -1,12 +1,24 @@
 import path from 'node:path'
 import packageJson from '../../package.json' with { type: 'json' }
+import type { StorageStatus } from '../shared/status.ts'
 import { createApp } from './app.ts'
 import { readConfig } from './config.ts'
-import { checkStorage } from './storage-check.ts'
+import { checkStorage } from './storage/check.ts'
+import { explain, openLibrary, type Library } from './storage/library.ts'
+
+async function openStorage(dir: string): Promise<{ storage: StorageStatus; library?: Library }> {
+  const storage = await checkStorage(dir)
+  if (!storage.ok) return { storage }
+  try {
+    return { storage, library: await openLibrary(dir) }
+  } catch (error) {
+    return { storage: { ok: false, path: dir, problem: explain(error) } }
+  }
+}
 
 try {
   const config = readConfig(process.env)
-  const storage = await checkStorage(config.dataDir)
+  const { storage, library } = await openStorage(config.dataDir)
 
   console.log(`FlightBinder ${packageJson.version}`)
   if (storage.ok) {
@@ -17,6 +29,7 @@ try {
 
   const app = createApp({
     status: { version: packageJson.version, storage },
+    library,
     allowedHosts: config.allowedHosts,
     webDir: path.resolve(import.meta.dirname, '../../dist/web'),
     logger: { level: 'warn' },

@@ -41,8 +41,15 @@ function logs(name) {
   return result.stdout + result.stderr
 }
 
-function status(name) {
-  return JSON.parse(docker('exec', name, 'node', '-e', "fetch('http://127.0.0.1:8765/api/status').then(r => r.text()).then(console.log)"))
+/** Calls the API from inside the container, as the interface would. */
+function api(name, url, body) {
+  const options = body && {
+    method: 'POST',
+    headers: { origin: 'http://127.0.0.1:8765', 'content-type': 'application/json', 'x-flightbinder-request': '1' },
+    body: JSON.stringify(body),
+  }
+  const code = `fetch('http://127.0.0.1:8765${url}', ${JSON.stringify(options ?? {})}).then(r => r.text()).then(console.log)`
+  return JSON.parse(docker('exec', name, 'node', '-e', code))
 }
 
 try {
@@ -59,8 +66,8 @@ try {
   const published = start('published', '--publish', '127.0.0.1::8765', '--volume', `${folder()}:/data`)
   await Promise.all([waitFor(offline, 'healthy'), waitFor(blocked, 'unhealthy'), waitFor(unmapped, 'unhealthy'), waitFor(published, 'healthy')])
 
-  assert.deepEqual(status(offline), { version, storage: { ok: true, path: '/data' } })
-  assert.deepEqual(readdirSync(data), [], 'the storage check left files behind')
+  assert.deepEqual(api(offline, '/api/status'), { version, storage: { ok: true, path: '/data' } })
+  assert.deepEqual(readdirSync(data), ['library.json'], 'startup left unexpected files behind')
   assert.equal(docker('exec', offline, 'id', '-u'), '99')
   const outside = spawnSync('docker', ['exec', offline, 'node', '-e', "fetch('https://example.com', { signal: AbortSignal.timeout(5000) }).then(() => process.exit(0), () => process.exit(7))"])
   assert.equal(outside.status, 7, 'the offline container could reach the internet')
@@ -77,14 +84,16 @@ try {
   assert.equal((await fetch(`http://${address}/`)).status, address.endsWith(':8765') ? 200 : 403)
   console.log('PASS  publishes its port and refuses an unapproved address')
 
-  writeFileSync(path.join(data, 'example.json'), '{ "name": "Example" }\n')
+  const saved = api(offline, '/api/aircraft', { name: 'Example Trainer' })
+  assert.equal(saved.name, 'Example Trainer')
   docker('stop', offline)
   assert.equal(docker('inspect', '--format', '{{.State.ExitCode}}', offline), '0', 'the container did not stop cleanly')
   docker('rm', offline)
   containers.delete(offline)
   const replacement = start('replacement', '--network', id, '--volume', `${data}:/data`)
   await waitFor(replacement, 'healthy')
-  assert.equal(readFileSync(path.join(data, 'example.json'), 'utf8'), '{ "name": "Example" }\n')
+  assert.deepEqual(api(replacement, '/api/aircraft'), { aircraft: [saved], problems: [] })
+  assert.deepEqual(readdirSync(data).sort(), ['aircraft', 'library.json'])
   console.log('PASS  keeps content when the container is replaced')
 
   const files = docker('run', '--rm', '--entrypoint', 'find', image, '/app', '-path', '/app/node_modules', '-prune', '-o', '-type', 'f', '-print').split('\n')
@@ -94,5 +103,9 @@ try {
 } finally {
   for (const name of containers) spawnSync('docker', ['rm', '--force', name])
   spawnSync('docker', ['network', 'rm', id])
-  for (const dir of folders) rmSync(dir, { recursive: true, force: true })
+  for (const dir of folders) {
+    // The container's user owns the folders it created, so they are emptied from a container.
+    spawnSync('docker', ['run', '--rm', '--user', '0', '--volume', `${dir}:/data`, '--entrypoint', 'sh', image, '-c', 'rm -rf /data/*'])
+    rmSync(dir, { recursive: true, force: true })
+  }
 }

@@ -1,0 +1,147 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { existsSync } from 'node:fs'
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { z } from '../../src/shared/zod.ts'
+import { formatJson, recoverChanges, removeTemporaryFiles, stageChanges, writeFileSafely, writeFilesTogether } from '../../src/server/storage/files.ts'
+import { openLibrary, type LibraryFormat } from '../../src/server/storage/library.ts'
+
+const id = '6f1c2f0e-3c1b-4b57-9f0a-0d6c1f7f2a11'
+const aircraftFile = `aircraft/${id}/aircraft.json`
+let root: string
+const at = (file: string) => path.join(root, file)
+const text = (file: string) => readFile(at(file), 'utf8')
+
+async function snapshot() {
+  const entries = await readdir(root, { recursive: true, withFileTypes: true })
+  const files = entries.filter((entry) => entry.isFile()).map((entry) => path.join(entry.parentPath, entry.name)).sort()
+  return Object.fromEntries(await Promise.all(files.map(async (file) => [path.relative(root, file), await readFile(file, 'utf8')])))
+}
+
+beforeEach(async () => void (root = await mkdtemp(path.join(tmpdir(), 'flightbinder-test-'))))
+afterEach(() => rm(root, { recursive: true, force: true, maxRetries: 5 }))
+
+test('a save killed at any moment leaves a complete file', async () => {
+  const file = at('record.json')
+  for (let round = 0; round < 6; round++) {
+    const writer = spawn(process.execPath, ['tests/support/interrupted-writer.ts', file], { stdio: ['ignore', 'pipe', 'inherit'] })
+    const exited = once(writer, 'exit')
+    await once(writer.stdout, 'data')
+    await new Promise((resolve) => setTimeout(resolve, 7 * round))
+    writer.kill('SIGKILL')
+    await exited
+    const saved = JSON.parse(await readFile(file, 'utf8'))
+    expect(saved.end).toBe(saved.count)
+  }
+  await removeTemporaryFiles(root)
+  expect(await readdir(root)).toEqual(['record.json'])
+}, 20_000)
+
+test('a failed save keeps the previous file and leaves nothing behind', async () => {
+  await mkdir(at('blocked'))
+  await writeFile(at('blocked/keep.txt'), 'keep')
+  await expect(writeFileSafely(at('blocked'), 'new')).rejects.toThrow()
+  expect(await snapshot()).toEqual({ [path.join('blocked', 'keep.txt')]: 'keep' })
+})
+
+test('cleanup only removes its own temporary files', async () => {
+  await writeFile(at('.gitignore'), 'x')
+  await writeFile(at('notes.tmp'), 'x')
+  await writeFile(at(`.record.json.${id}.tmp`), 'x')
+  await removeTemporaryFiles(root)
+  expect((await readdir(root)).sort()).toEqual(['.gitignore', 'notes.tmp'])
+})
+
+const changes = [{ path: 'a.json', content: 'new a' }, { path: 'folder/b.json', content: 'new b' }]
+
+test('replaces several files together', async () => {
+  await writeFilesTogether(root, changes)
+  expect(await snapshot()).toEqual({ 'a.json': 'new a', [path.join('folder', 'b.json')]: 'new b' })
+})
+
+test('discards a set interrupted before it was committed', async () => {
+  await writeFile(at('a.json'), 'old a')
+  await stageChanges(root, changes)
+  await rm(at('.flightbinder/commit/journal.json'))
+  await recoverChanges(root)
+  expect(await snapshot()).toEqual({ 'a.json': 'old a' })
+})
+
+test('finishes a set interrupted halfway through', async () => {
+  await writeFile(at('a.json'), 'old a')
+  await stageChanges(root, changes)
+  await rename(at('.flightbinder/commit/0'), at('a.json'))
+  await recoverChanges(root)
+  expect(await snapshot()).toEqual({ 'a.json': 'new a', [path.join('folder', 'b.json')]: 'new b' })
+})
+
+test('refuses to write outside the content folder', async () => {
+  await expect(writeFilesTogether(root, [{ path: '../outside.json', content: 'x' }])).rejects.toThrow('outside')
+  expect(existsSync(at('../outside.json'))).toBe(false)
+})
+
+async function createVersionOne() {
+  await writeFile(at('library.json'), formatJson({ schemaVersion: 1 }))
+  await mkdir(at(`aircraft/${id}`), { recursive: true })
+  await writeFile(at(aircraftFile), formatJson({ schemaVersion: 1, id, name: 'Example Trainer' }))
+  await writeFile(at(`aircraft/${id}/photo.bin`), 'not JSON')
+}
+
+const versionTwo = (migrate: LibraryFormat['migrations'][number]['migrate']): LibraryFormat => ({
+  version: 2,
+  migrations: [{ from: 1, migrate }],
+  validate: (file, content) => {
+    if (file === aircraftFile) z.object({ schemaVersion: z.literal(2), title: z.string() }).parse(content)
+  },
+})
+
+test('creates an empty library once', async () => {
+  await openLibrary(root)
+  const first = await snapshot()
+  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 1\n}\n' })
+  await openLibrary(root)
+  expect(await snapshot()).toEqual(first)
+})
+
+test('upgrades every file and leaves other content alone', async () => {
+  await createVersionOne()
+  await openLibrary(root, versionTwo((files) => {
+    const aircraft = files.get(aircraftFile)!
+    aircraft.title = aircraft.name
+    delete aircraft.name
+  }))
+  expect(JSON.parse(await text('library.json'))).toEqual({ schemaVersion: 2 })
+  expect(JSON.parse(await text(aircraftFile))).toEqual({ schemaVersion: 2, id, title: 'Example Trainer' })
+  expect(await text(`aircraft/${id}/photo.bin`)).toBe('not JSON')
+  expect(existsSync(at('.flightbinder/commit'))).toBe(false)
+})
+
+test.each<[string, LibraryFormat]>([
+  ['throws', versionTwo(() => { throw new Error('example failure') })],
+  ['produces invalid content', versionTwo(() => {})],
+  ['is missing', { ...versionTwo(() => {}), migrations: [] }],
+])('changes nothing when an upgrade %s', async (_name, format) => {
+  await createVersionOne()
+  const before = await snapshot()
+  await expect(openLibrary(root, format)).rejects.toThrow('Nothing was changed')
+  expect(await snapshot()).toEqual(before)
+})
+
+test('refuses content from a newer version without changing it', async () => {
+  await createVersionOne()
+  await writeFile(at('library.json'), formatJson({ schemaVersion: 9 }))
+  const before = await snapshot()
+  await expect(openLibrary(root)).rejects.toThrow('Install a newer FlightBinder version')
+  expect(await snapshot()).toEqual(before)
+})
+
+test('refuses a library whose marker is missing or damaged', async () => {
+  await createVersionOne()
+  await writeFile(at('library.json'), '{ "schema')
+  await expect(openLibrary(root)).rejects.toThrow('library.json could not be read')
+  await rm(at('library.json'))
+  await expect(openLibrary(root)).rejects.toThrow('library.json is missing')
+})
