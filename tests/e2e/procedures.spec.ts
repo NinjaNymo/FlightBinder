@@ -92,6 +92,21 @@ test('writes a step with mixed mentions, creates missing items in place and read
   expect(errors).toEqual([])
 })
 
+test('keeps every letter typed right after a mention, even when the screen redraws slowly', async ({ page, app }) => {
+  await page.addInitScript(() => { window.requestAnimationFrame = (callback) => window.setTimeout(() => callback(performance.now()), 400) })
+  await openWithBindings(page, app.url)
+  await page.reload()
+  await page.getByRole('button', { name: 'Create procedure' }).click()
+  await editor(page, 1).click()
+  await mention(page, 'flaps', /Flaps Toggle/)
+  await page.keyboard.type(' and ')
+  await mention(page, 'radio sel', /Radio Select/)
+  await page.keyboard.type(' or @')
+  await page.keyboard.press('Escape')
+  await page.keyboard.type('none')
+  await expect(editor(page, 1)).toHaveText('Flaps Toggle and Radio Select or none')
+})
+
 test('moves through steps with buttons and arrow keys, and resumes after a reload and later', async ({ page, app }) => {
   const aircraft = await openWithBindings(page, app.url)
   const steps = Array.from({ length: 12 }, (_, index) => ({ ...emptyStep(`new-${index + 2}`), instruction: [{ text: `Do thing ${index + 1}` }], notes: 'A\nB\nC\nD' }))

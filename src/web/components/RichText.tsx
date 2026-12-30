@@ -109,7 +109,8 @@ export function RichTextEditor(props: Props) {
     },
   })
   editorRef.current = editor
-  // Tiptap's own option waits a moment, which would lose the first letters typed after Enter.
+  // Focus is always set with view.focus(). Tiptap's own focus command and option wait for the next
+  // redraw, which would lose the first letters typed after Enter or after choosing a mention.
   useLayoutEffect(() => {
     if (!props.autoFocus) return
     editor.commands.setTextSelection(editor.state.doc.content.size)
@@ -120,12 +121,13 @@ export function RichTextEditor(props: Props) {
     const attrs = { reference: { kind: item.kind, id: item.id, label: item.name }, label: item.name, missing: false }
     const at = picker?.replace
     setPicker(undefined)
-    if (at === undefined) editor.chain().focus().insertContent({ type: 'reference', attrs }).run()
-    else editor.chain().focus().command(({ tr }) => { tr.setNodeMarkup(at, undefined, attrs); return true }).setTextSelection(at + 1).run()
+    editor.view.focus()
+    if (at === undefined) editor.chain().insertContent({ type: 'reference', attrs }).run()
+    else editor.chain().command(({ tr }) => { tr.setNodeMarkup(at, undefined, attrs); return true }).setTextSelection(at + 1).run()
   }
   const cancel = () => {
     setPicker(undefined)
-    editor.commands.focus()
+    editor.view.focus()
   }
   function change(reference: Reference) {
     if (!selected) return
@@ -165,7 +167,7 @@ export function RichTextEditor(props: Props) {
           target={target}
           onChange={change}
           onReplace={() => openPicker(editor, selected.position)}
-          onRemove={() => editor.chain().focus().deleteSelection().run()}
+          onRemove={() => { editor.view.focus(); editor.commands.deleteSelection() }}
         />
       )}
       {picker && createPortal(
