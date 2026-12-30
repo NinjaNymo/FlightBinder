@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+/* System fonts keep the interface readable and fully offline. */
+@theme {
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: Consolas, ui-monospace, 'Liberation Mono', monospace;
+  --color-canvas: #14171a;
+  --color-panel: #1c2024;
+  --color-line: #30363c;
+  --color-ink: #e6e9ec;
+  --color-muted: #a3acb5;
+  --color-accent: #7cc4d8;
+  --color-warning: #f0b25a;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}

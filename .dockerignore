@@ -1,0 +1,7 @@
+# Only the files listed here can enter the image.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!src

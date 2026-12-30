@@ -1,0 +1,51 @@
+# Publishes a milestone test image and moves `dev` to it. Never touches `latest`.
+name: Milestone image
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+-m[0-9]+*']
+
+permissions:
+  contents: read
+
+concurrency: milestone
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  publish:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Verify the tag
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/master || { echo "The tag is not on master."; exit 1; }
+          test "$TAG" = "v$(node -p "require('./package.json').version")" || { echo "The tag does not match package.json."; exit 1; }
+          echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Sign in to the registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Refuse to replace a published version
+        run: |
+          if output=$(docker manifest inspect "$IMAGE:$TAG" 2>&1); then echo "$TAG is already published."; exit 1; fi
+          echo "$output"
+          echo "$output" | grep -qiE 'manifest unknown|name unknown|not found|denied'
+      - name: Build and test the image
+        run: node scripts/check-container.mjs "$IMAGE:$TAG"
+      - name: Publish the tested image
+        run: |
+          docker push "$IMAGE:$TAG"
+          docker tag "$IMAGE:$TAG" "$IMAGE:dev"
+          docker push "$IMAGE:dev"
