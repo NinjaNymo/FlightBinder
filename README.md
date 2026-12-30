@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.1 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.1` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.1
 ```
 
 ## Network access
@@ -104,13 +104,13 @@ Open **Procedures → Create procedure** and write one step per line. Press Ente
 
 - Type `@` to mention a DCS action, switch, instrument or light. Keep typing to search. If a cockpit item does not exist yet, create it from the same list.
 - Select a mention to give it an expected state, such as ON, and one of the item's pictures.
-- Under **Explanation, notes, pictures and sources** you can explain a step, draw arrows and shapes on screenshots, and credit where the information comes from.
+- **Details** holds a longer explanation, with as many lines as you need. **Add pictures** attaches screenshots, and **Annotate** draws arrows, shapes and text on them. If you want to credit someone, use the caption.
 - Drag the handle beside a step to move it, also into another section.
 - **Preview** shows the procedure as you will read it, without saving.
 
 **Learn** shows the whole procedure with your current bindings. Move with **Previous** and **Next** or the left and right arrow keys. Select a mention to see its details beside the step. **Resume** returns to the step you read last in that browser.
 
-**Cockpit Reference** holds your own switches, instruments and lights with their location, notes and pictures. **Sources** in Procedures holds manuals and videos. Changing a source updates every credit, while page numbers stay with each use.
+**Cockpit Reference** holds your own switches, instruments and lights with their location, description and pictures.
 
 ## Your content
 
@@ -132,7 +132,6 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | "Location not marked" | The binding is known, but its button is not marked. Add it in **Hardware → Manage devices → Edit layout**. |
 | A device shows no actions | Check **Device in DCS** in its layout, and that this aircraft's report for the device is imported. |
 | A mention is underlined in orange | The item was deleted. Edit the step, select the mention and choose another. |
-| "This source is still cited in …" | Remove the source from that procedure or entry first. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |
 

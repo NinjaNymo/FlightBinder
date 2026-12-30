@@ -4,7 +4,7 @@ import path from 'node:path'
 import { aircraftFileSchema, libraryFileSchema, SCHEMA_VERSION } from '../../shared/aircraft.ts'
 import { catalogueFileSchema, categoriesFileSchema, deviceFileSchema, personalActionsFileSchema } from '../../shared/dcs.ts'
 import { hardwareFileSchema } from '../../shared/hardware.ts'
-import { actionImagesFileSchema, cockpitFileSchema, procedureFileSchema, sourcesFileSchema } from '../../shared/procedures.ts'
+import { actionImagesFileSchema, cockpitFileSchema, procedureFileSchema } from '../../shared/procedures.ts'
 import { z } from '../../shared/zod.ts'
 import {
   formatJson, hasUnfinishedChanges, recoverChanges, removeTemporaryFiles, writeFileSafely, writeFilesTogether, type FileChange,
@@ -42,10 +42,24 @@ export const currentFormat: LibraryFormat = {
   migrations: [
     // Format 2 allows a label position on hardware markers. Existing content has none, so nothing else changes.
     { from: 1, migrate: () => {} },
+    // Format 3 has no sources or personal notes, and calls a step's explanation its details.
+    {
+      from: 2,
+      migrate: (files) => {
+        const convert = (value: unknown): unknown => {
+          if (Array.isArray(value)) return value.map(convert)
+          if (typeof value !== 'object' || value === null) return value
+          return Object.fromEntries(Object.entries(value).flatMap(([key, child]) =>
+            ['citations', 'credit', 'personal', 'notes'].includes(key) ? [] : [[key === 'explanation' ? 'details' : key, convert(child)]]))
+        }
+        for (const [file, content] of files) {
+          if (/^aircraft\/[^/]+\/(procedures\/|cockpit\/|action-images\.json$)/.test(file)) files.set(file, convert(content) as typeof content)
+        }
+      },
+    },
   ],
   validate: (file, content) => {
     if (file === 'library.json') return void libraryFileSchema.parse(content)
-    if (file === 'sources.json') return void sourcesFileSchema.parse(content)
     if (/^hardware\/[^/]+\/device\.json$/.test(file)) return void hardwareFileSchema.parse(content)
     const relative = file.replace(/^aircraft\/[^/]+\//, '')
     aircraftFormats.find(([pattern]) => pattern.test(relative))?.[1].parse(content)
@@ -146,7 +160,6 @@ async function upgrade(root: string, from: number, format: LibraryFormat) {
 
 async function readAllJson(root: string): Promise<LibraryFiles> {
   const files: LibraryFiles = new Map([['library.json', await readJson(root, 'library.json')]])
-  if (existsSync(path.join(root, 'sources.json'))) files.set('sources.json', await readJson(root, 'sources.json'))
   for (const kind of kinds) {
     for (const id of await recordFolders(root, kind)) {
       const entries = await readdir(path.join(root, kind, id), { recursive: true, withFileTypes: true })

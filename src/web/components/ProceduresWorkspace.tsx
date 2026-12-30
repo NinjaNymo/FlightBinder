@@ -10,7 +10,6 @@ import { ContentProblems } from './CockpitWorkspace.tsx'
 import { Notice } from './Notice.tsx'
 import { ProcedureEditor } from './ProcedureEditor.tsx'
 import { ProcedureReader } from './ProcedureReader.tsx'
-import { ManageSourcesDialog } from './Sources.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
@@ -20,7 +19,7 @@ export function ProceduresWorkspace({ aircraft, route, navigate }: { aircraft: A
   const hardware = useLoaded('hardware', api.hardware)
   const [last, setLast] = usePreference<Record<string, string>>(`lastProcedure.${aircraft.id}`, {}, isTextRecord)
   const [text, setText] = useState('')
-  const [dialog, setDialog] = useState<'sources' | { remove: SavedProcedure }>()
+  const [dialog, setDialog] = useState<{ remove: SavedProcedure }>()
   // A procedure that was just created keeps its editor when it gets its own address.
   const [created, setCreated] = useState<string>()
 
@@ -102,8 +101,7 @@ export function ProceduresWorkspace({ aircraft, route, navigate }: { aircraft: A
           )}
           <div className="flex gap-3">
             <input type="search" aria-label="Search procedures" placeholder="Search procedures" value={text} onChange={(event) => setText(event.target.value)} className="h-9 w-72 rounded border border-line bg-panel px-3 text-sm" />
-            <Button variant="outline" className="ml-auto" onClick={() => setDialog('sources')}>Sources</Button>
-            <Button onClick={() => edit('new')}>Create procedure</Button>
+            <Button className="ml-auto" onClick={() => edit('new')}>Create procedure</Button>
           </div>
           <ul className="divide-y divide-line rounded border border-line">
             {found.map((procedure) => {
@@ -132,7 +130,6 @@ export function ProceduresWorkspace({ aircraft, route, navigate }: { aircraft: A
           <Button className="mt-5" onClick={() => edit('new')}>Create procedure</Button>
         </section>
       )}
-      {dialog === 'sources' && <ManageSourcesDialog sources={content.sources} onClose={() => setDialog(undefined)} />}
       {typeof dialog === 'object' && <DeleteProcedure aircraftId={aircraft.id} procedure={dialog.remove} onClose={() => setDialog(undefined)} onDeleted={() => { setDialog(undefined); void refresh().catch(() => {}) }} />}
     </div>
   )
@@ -143,8 +140,8 @@ function DeleteProcedure({ aircraftId, procedure, onClose, onDeleted }: { aircra
   return (
     <Dialog title="Delete procedure?" onClose={onClose}>
       <Notice title="This cannot be undone">
-        <p><strong className="break-words">{procedure.name}</strong>, all its steps, notes and pictures will be permanently deleted.</p>
-        <p className="mt-2">Bindings, cockpit entries and sources are not affected. FlightBinder does not keep a backup.</p>
+        <p><strong className="break-words">{procedure.name}</strong>, all its steps and pictures will be permanently deleted.</p>
+        <p className="mt-2">Bindings and cockpit entries are not affected. FlightBinder does not keep a backup.</p>
       </Notice>
       {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
       <div className="mt-6 flex justify-end gap-2">

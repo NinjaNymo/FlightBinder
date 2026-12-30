@@ -2,8 +2,8 @@ import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } fro
 import { bindingsSchema, importPreviewSchema, type Action, type ImportRequest } from '../shared/dcs.ts'
 import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
 import {
-  cockpitEntrySchema, contentSchema, procedureSchema, sourceSchema,
-  type CockpitEntry, type Picture, type Procedure, type Source, type SourceDraft, type Upload,
+  cockpitEntrySchema, contentSchema, procedureSchema,
+  type CockpitEntry, type Picture, type Procedure, type Upload,
 } from '../shared/procedures.ts'
 import { statusSchema } from '../shared/status.ts'
 
@@ -70,9 +70,6 @@ export const api = {
     request(`/api/aircraft/${aircraft}/${collection}/${id}`, 'DELETE', { version }),
   saveActionImages: (aircraft: string, body: { action: string; images: Picture[]; previous: Picture[]; uploads: Upload[] }) =>
     request(`/api/aircraft/${aircraft}/action-images`, 'PUT', body),
-  saveSource: async (source: SourceDraft, current?: Source) =>
-    sourceSchema.parse(await request(`/api/sources${current ? `/${current.id}` : ''}`, current ? 'PUT' : 'POST', { version: current?.version, source })),
-  removeSource: ({ id, version }: Source) => request(`/api/sources/${id}`, 'DELETE', { version }),
   previewImport: async (aircraft: string, files: ImportRequest['files']) =>
     importPreviewSchema.parse(await request(`/api/aircraft/${aircraft}/import-preview`, 'POST', { files })),
   acceptImport: (aircraft: string, content: ImportRequest) => request(`/api/aircraft/${aircraft}/import`, 'POST', content),

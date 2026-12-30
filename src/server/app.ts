@@ -3,13 +3,13 @@ import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
 import { createAircraftSchema, removeAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
 import { categoriesSaveSchema, importFilesSchema, importRequestSchema, membershipSaveSchema, personalDetailsSchema } from '../shared/dcs.ts'
 import { createHardwareSchema, removeHardwareSchema, saveHardwareSchema } from '../shared/hardware.ts'
-import { removeSchema, saveActionImagesSchema, saveCockpitSchema, saveProcedureSchema, saveSourceSchema } from '../shared/procedures.ts'
+import { removeSchema, saveActionImagesSchema, saveCockpitSchema, saveProcedureSchema } from '../shared/procedures.ts'
 import type { Status } from '../shared/status.ts'
 import { z } from '../shared/zod.ts'
 import { createAircraft, listAircraft, removeAircraft, renameAircraft } from './aircraft.ts'
 import { getBindings, savePersonalDetails } from './bindings.ts'
 import { saveCategories, saveMembership } from './categories.ts'
-import { getContent, removeItem, removeSource, saveActionImages, saveCockpit, saveProcedure, saveSource } from './content.ts'
+import { getContent, removeItem, saveActionImages, saveCockpit, saveProcedure } from './content.ts'
 import { acceptImport, previewImport } from './dcs-import.ts'
 import { createHardware, listHardware, removeHardware, saveHardware } from './hardware.ts'
 import { readImage } from './images.ts'
@@ -166,12 +166,6 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
   }
   app.put<AircraftParams>('/api/aircraft/:id/action-images', withPictures, async (request, reply) => {
     await saveActionImages(requireLibrary(), request.params.id, saveActionImagesSchema.parse(request.body))
-    return reply.code(204).send()
-  })
-  app.post('/api/sources', async (request, reply) => reply.code(201).send(await saveSource(requireLibrary(), undefined, saveSourceSchema.parse(request.body))))
-  app.put<{ Params: { id: string } }>('/api/sources/:id', async (request) => saveSource(requireLibrary(), request.params.id, saveSourceSchema.parse(request.body)))
-  app.delete<{ Params: { id: string } }>('/api/sources/:id', async (request, reply) => {
-    await removeSource(requireLibrary(), request.params.id, removeSchema.parse(request.body).version)
     return reply.code(204).send()
   })
 

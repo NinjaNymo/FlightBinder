@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createAircraft, removeAircraft } from '../../src/server/aircraft.ts'
-import { getContent, removeItem, removeSource, saveActionImages, saveCockpit, saveProcedure, saveSource } from '../../src/server/content.ts'
+import { getContent, removeItem, saveActionImages, saveCockpit, saveProcedure } from '../../src/server/content.ts'
 import { openLibrary, type Library } from '../../src/server/storage/library.ts'
 import { emptyStep } from '../../src/procedures/document.ts'
 import type { CockpitEntry, Picture, Procedure } from '../../src/shared/procedures.ts'
@@ -26,8 +26,7 @@ const upload = (id: string, size = 20) => ({ id, content: png(size, size).toStri
 const procedure = (name: string, ...texts: string[]): Procedure => ({
   name, sections: [{ id: 'new-1', name: '', steps: texts.map((text, index) => ({ ...emptyStep(`new-${index + 2}`), instruction: [{ text }] })) }],
 })
-const entry = (name: string, extra: Partial<CockpitEntry> = {}): CockpitEntry => ({ name, kind: 'control', location: '', description: '', images: [], citations: [], actions: [], ...extra })
-const manual = { title: 'Example manual', author: '', link: '', note: '' }
+const entry = (name: string, extra: Partial<CockpitEntry> = {}): CockpitEntry => ({ name, kind: 'control', location: '', description: '', images: [], actions: [], ...extra })
 
 test('saves a procedure with permanent identifiers and leaves text and mentions alone', async () => {
   const draft = procedure('Cold Start', 'new-1 is text')
@@ -87,33 +86,6 @@ test('removing pictures and items deletes only their own files', async () => {
   expect(await readdir(at('images'))).toEqual([])
 })
 
-test('a source is shared by procedures of all aircraft, and each use keeps its page', async () => {
-  const source = await saveSource(library, undefined, { source: manual })
-  const other = (await createAircraft(library, 'Other')).id
-  const cite = (name: string, place: string) => {
-    const draft = procedure(name, 'A')
-    draft.sections[0]!.steps[0]!.citations = [{ source: source.id, place }]
-    return draft
-  }
-  await saveProcedure(library, aircraft, undefined, { procedure: cite('One', 'p. 4'), uploads: [] })
-  await saveProcedure(library, other, undefined, { procedure: cite('Two', 'p. 9'), uploads: [] })
-  await saveSource(library, source.id, { version: source.version, source: { ...manual, title: 'Second edition' } })
-  await expect(saveSource(library, source.id, { version: source.version, source: manual })).rejects.toMatchObject({ code: 'stale' })
-  await expect(saveSource(library, undefined, { source: { ...manual, link: 'javascript:alert(1)' } })).rejects.toMatchObject({ code: 'invalid' })
-  const contents = [await getContent(library, aircraft), await getContent(library, other)]
-  expect(contents.map(({ sources }) => sources[0]!.title)).toEqual(['Second edition', 'Second edition'])
-  expect(contents.map(({ procedures }) => procedures[0]!.sections[0]!.steps[0]!.citations)).toEqual([[{ source: source.id, place: 'p. 4' }], [{ source: source.id, place: 'p. 9' }]])
-
-  const { version } = contents[0]!.sources[0]!
-  await expect(removeSource(library, source.id, version)).rejects.toMatchObject({ code: 'in-use' })
-  for (const [index, id] of [aircraft, other].entries()) {
-    const [item] = contents[index]!.procedures
-    await removeItem(library, id, 'procedures', item!.id, item!.version)
-  }
-  await removeSource(library, source.id, version)
-  expect((await getContent(library, aircraft)).sources).toEqual([])
-})
-
 test('reports a damaged file and keeps the rest available', async () => {
   const saved = await saveProcedure(library, aircraft, undefined, { procedure: procedure('One', 'A'), uploads: [] })
   await saveCockpit(library, aircraft, undefined, { entry: entry('Switch'), uploads: [] })
@@ -123,12 +95,10 @@ test('reports a damaged file and keeps the rest available', async () => {
   expect(content.cockpit).toHaveLength(1)
 })
 
-test('removing an aircraft removes its content but keeps shared sources', async () => {
-  await saveSource(library, undefined, { source: manual })
+test('removing an aircraft removes its content', async () => {
   await saveProcedure(library, aircraft, undefined, { procedure: procedure('One', 'A'), uploads: [] })
   const { version } = JSON.parse(JSON.stringify(await import('../../src/server/aircraft.ts').then(({ listAircraft }) => listAircraft(library)))).aircraft[0]
   await removeAircraft(library, aircraft, version)
   expect(existsSync(at())).toBe(false)
-  expect(existsSync(path.join(folder.dir, 'sources.json'))).toBe(true)
   await expect(getContent(library, aircraft)).rejects.toMatchObject({ status: 404 })
 })

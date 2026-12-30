@@ -14,7 +14,6 @@ import { CockpitDetails } from './CockpitWorkspace.tsx'
 import { Combo } from './Combo.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureList } from './Pictures.tsx'
-import { SourceList } from './Sources.tsx'
 import { Button } from './ui/button.tsx'
 
 type Context = { content: Content; data?: Bindings; hardware: HardwareDevice[] }
@@ -101,7 +100,7 @@ type Props = Context & {
   toolbar: ReactNode
 }
 
-/** Learning mode: every step with its explanation, pictures and sources. */
+/** Learning mode: every step with its details and pictures. */
 export function ProcedureReader({ aircraftId, positionKey, procedure, stepId, onStep, content, data, hardware, urlOf, refreshBindings, toolbar }: Props) {
   const [mention, setMention] = useState<Reference>()
   const list = useRef<HTMLDivElement>(null)
@@ -177,10 +176,8 @@ export function ProcedureReader({ aircraftId, positionKey, procedure, stepId, on
                             </div>
                             <StepBindings step={step} data={data} hardware={hardware} />
                             <div className="mt-2 space-y-3 empty:hidden">
-                              {step.explanation.length > 0 && <BlocksView blocks={step.explanation} content={content} data={data} onOpen={setMention} />}
-                              {step.notes && <div className="border-l-2 border-line pl-3 text-sm"><p className="text-xs text-muted">My notes</p><p className="break-words whitespace-pre-wrap">{step.notes}</p></div>}
-                              {step.images.length > 0 && <PictureList pictures={step.images} urlOf={urlOf} sources={content.sources} />}
-                              {step.citations.length > 0 && <div><p className="text-xs text-muted">Sources</p><SourceList citations={step.citations} sources={content.sources} /></div>}
+                              {step.details.length > 0 && <BlocksView blocks={step.details} content={content} data={data} onOpen={setMention} />}
+                              {step.images.length > 0 && <PictureList pictures={step.images} urlOf={urlOf} />}
                             </div>
                           </div>
                         </div>

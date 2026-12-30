@@ -114,7 +114,7 @@ const versionTwo = (migrate: LibraryFormat['migrations'][number]['migrate']): Li
 test('creates an empty library once', async () => {
   await openLibrary(root)
   const first = await snapshot()
-  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 2\n}\n' })
+  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 3\n}\n' })
   await openLibrary(root)
   expect(await snapshot()).toEqual(first)
 })
@@ -143,8 +143,35 @@ test('upgrades format 1 content, including hardware, and changes only the versio
   await writeFile(at(`hardware/${id}/images/${id}.png`), 'picture')
   const before = await snapshot()
   await openLibrary(root)
-  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 2')]))
+  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 3')]))
   expect(await snapshot()).toEqual(upgraded)
+})
+
+test('upgrades format 2 procedures and cockpit entries without their sources and notes', async () => {
+  await createVersionOne()
+  const image = { id, file: `${id}.png`, width: 30, height: 20, caption: 'credit', annotations: [] }
+  const details = [{ paragraph: [{ text: 'Why' }] }]
+  const step = { id, type: 'instruction', learningOnly: false, instruction: [{ text: 'notes' }] }
+  const record = { schemaVersion: 2, id, name: 'Example' }
+  const cockpit = { kind: 'control', location: '', description: 'Example' }
+  const cited = { source: id, place: 'p. 1' }
+  const old: Record<string, object> = {
+    'library.json': { schemaVersion: 2 },
+    [aircraftFile]: record,
+    [`aircraft/${id}/procedures/${id}.json`]: { ...record, sections: [{ id, name: '', steps: [{ ...step, explanation: details, notes: 'Mine', images: [{ ...image, credit: cited }], citations: [cited] }] }] },
+    [`aircraft/${id}/cockpit/${id}.json`]: { ...record, ...cockpit, images: [{ ...image, personal: true }], citations: [cited], actions: [] },
+    [`aircraft/${id}/action-images.json`]: { schemaVersion: 2, actions: [{ action: 'a', images: [{ ...image, credit: cited }] }] },
+  }
+  for (const [file, content] of Object.entries(old)) {
+    await mkdir(path.dirname(at(file)), { recursive: true })
+    await writeFile(at(file), formatJson(content))
+  }
+  await openLibrary(root)
+  const read = async (file: string) => JSON.parse(await text(`aircraft/${id}/${file}`))
+  const now = { ...record, schemaVersion: 3 }
+  expect(await read(`procedures/${id}.json`)).toEqual({ ...now, sections: [{ id, name: '', steps: [{ ...step, details, images: [image] }] }] })
+  expect(await read(`cockpit/${id}.json`)).toEqual({ ...now, ...cockpit, images: [image], actions: [] })
+  expect(await read('action-images.json')).toEqual({ schemaVersion: 3, actions: [{ action: 'a', images: [image] }] })
 })
 
 test.each<[string, LibraryFormat]>([

@@ -38,7 +38,7 @@ export function useLoaded<T>(key: string, load: () => Promise<T>) {
   return { data: own ? state.data : undefined, problem: own ? state.problem : undefined, refresh, retry }
 }
 
-/** Procedures, cockpit entries, action pictures and sources of one aircraft. */
+/** Procedures, cockpit entries and action pictures of one aircraft. */
 export const useContent = (aircraftId: string) => useLoaded(`content ${aircraftId}`, () => api.content(aircraftId))
 
 /** The inner size of an element, kept up to date. */

@@ -16,7 +16,7 @@ async function mention(page: Page, search: string, option: RegExp) {
   await picker(page).getByRole('option', { name: option }).click()
   await expect(picker(page)).toBeHidden()
 }
-const entry = (name: string, kind: string, extra: object = {}) => ({ entry: { name, kind, location: 'Left console', description: 'Example notes', images: [], citations: [], actions: [], ...extra }, uploads: [] })
+const entry = (name: string, kind: string, extra: object = {}) => ({ entry: { name, kind, location: 'Left console', description: 'Example notes', images: [], actions: [], ...extra }, uploads: [] })
 
 test('writes a step with mixed mentions, creates missing items in place and reads it back', async ({ page, app }, info) => {
   const errors: string[] = []
@@ -109,7 +109,7 @@ test('keeps every letter typed right after a mention, even when the screen redra
 
 test('moves through steps with buttons and arrow keys, and resumes after a reload and later', async ({ page, app }) => {
   const aircraft = await openWithBindings(page, app.url)
-  const steps = Array.from({ length: 12 }, (_, index) => ({ ...emptyStep(`new-${index + 2}`), instruction: [{ text: `Do thing ${index + 1}` }], notes: 'A\nB\nC\nD' }))
+  const steps = Array.from({ length: 12 }, (_, index) => ({ ...emptyStep(`new-${index + 2}`), instruction: [{ text: `Do thing ${index + 1}` }], details: ['A', 'B', 'C', 'D'].map((text) => ({ paragraph: [{ text }] })) }))
   await send(app.url, `/api/aircraft/${aircraft}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps }] }, uploads: [] })
   await page.reload()
   await page.getByRole('button', { name: 'Learn Example' }).click()
@@ -165,17 +165,24 @@ test('organizes steps, protects unsaved work and never overwrites a newer versio
   expect(procedures[0].sections.map((section: { steps: unknown[] }) => section.steps.length)).toEqual([2, 2])
 })
 
-test('adds an annotated picture with a source to a step, and pictures to an action', async ({ page, app }, info) => {
+test('adds details and an annotated picture to a step, and pictures to an action', async ({ page, app }, info) => {
   const aircraft = await openWithBindings(page, app.url)
   const flaps = { reference: { kind: 'action', id: ids.beacon, label: 'Beacon' } }
   await send(app.url, `/api/aircraft/${aircraft}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps: [{ ...emptyStep('new-2'), instruction: [flaps] }] }] }, uploads: [] })
   await page.reload()
   await page.getByRole('button', { name: 'Edit Example' }).click()
-  await page.getByText('Explanation, notes, pictures and sources').click()
+  const details = editor(page, 1, 'Details')
+  expect((await details.boundingBox())!.height).toBeGreaterThan(80)
+  await details.click()
+  await page.keyboard.type('First line')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Second line')
+  await page.keyboard.press('Shift+Enter')
+  await page.keyboard.type('Third line')
   await page.getByLabel('Add pictures').setInputFiles(picture('panel.png'))
   await page.getByLabel('Caption of picture 1').fill('Panel')
-  await page.getByRole('button', { name: 'Draw on it' }).click()
-  const draw = page.getByRole('dialog', { name: 'Draw on picture' })
+  await page.getByRole('button', { name: 'Annotate', exact: true }).click()
+  const draw = page.getByRole('dialog', { name: 'Annotate picture' })
   const box = (await draw.getByTestId('drawing').boundingBox())!
   await page.mouse.move(box.x + 50, box.y + 50)
   await page.mouse.down()
@@ -184,47 +191,26 @@ test('adds an annotated picture with a source to a step, and pictures to an acti
   await draw.getByRole('button', { name: 'text' }).click()
   await draw.getByLabel('Text to place').fill('Here')
   await draw.getByTestId('drawing').click({ position: { x: 250, y: 200 } })
-  await expect(draw.getByRole('button', { name: /Remove drawing/ })).toHaveCount(2)
+  await expect(draw.getByRole('button', { name: /Remove annotation/ })).toHaveCount(2)
   await page.screenshot({ path: info.outputPath('draw.png') })
   await draw.getByRole('button', { name: 'Done' }).click()
 
-  await page.getByLabel('Credit for picture 1').selectOption('new')
-  const source = page.getByRole('dialog', { name: 'New source' })
-  await source.getByLabel('Title').fill('Example manual')
-  await source.getByRole('button', { name: 'Save source' }).click()
-  await page.getByLabel('Page or time for picture 1').fill('p. 12')
-  await page.getByLabel('Add a source').selectOption({ label: 'Example manual' })
-  await page.getByLabel('Page or time of source 1').fill('p. 30')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status').getByText('Saved')).toBeVisible()
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(step(page, 1)).toContainText('Example manual, p. 12')
-  await expect(step(page, 1)).toContainText('Example manual, p. 30')
+  await expect(step(page, 1).locator('.rich-text p')).toHaveText(['First line', 'Second line', 'Third line'])
   await step(page, 1).getByRole('button', { name: 'Enlarge Panel' }).click()
   await page.getByRole('dialog', { name: 'Panel' }).getByRole('button', { name: 'Close' }).click()
 
   // The action's own pictures are available from every step that mentions it.
   await step(page, 1).getByRole('button', { name: 'Beacon' }).click()
-  const details = page.getByRole('complementary', { name: 'Action details' })
-  await details.getByRole('button', { name: 'Add pictures' }).click()
+  const action = page.getByRole('complementary', { name: 'Action details' })
+  await action.getByRole('button', { name: 'Add pictures' }).click()
   const pictures = page.getByRole('dialog', { name: 'Cockpit pictures' })
   await pictures.getByLabel('Add pictures').setInputFiles(picture('beacon.png'))
   await pictures.getByLabel('State shown in picture 1').fill('Lit')
   await pictures.getByRole('button', { name: 'Save pictures' }).click()
-  await expect(details.getByRole('button', { name: 'Enlarge Lit' })).toBeVisible()
-
-  // Renaming the source once updates both credits and keeps the pages.
-  await page.getByRole('button', { name: 'All procedures' }).click()
-  await page.getByRole('button', { name: 'Sources', exact: true }).click()
-  await page.getByRole('button', { name: 'Edit Example manual' }).click()
-  await page.getByRole('dialog', { name: 'Edit source' }).getByLabel('Title').fill('Second edition')
-  await page.getByRole('button', { name: 'Save source' }).click()
-  await page.getByRole('button', { name: 'Delete Second edition' }).click()
-  await expect(page.getByText('still cited in Example')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Learn Example' }).click()
-  await expect(step(page, 1)).toContainText('Second edition, p. 12')
-  await expect(step(page, 1)).toContainText('Second edition, p. 30')
+  await expect(action.getByRole('button', { name: 'Enlarge Lit' })).toBeVisible()
 })
 
 test('manages cockpit entries, and a deleted one stays named and marked in its steps', async ({ page, app }) => {
@@ -238,10 +224,10 @@ test('manages cockpit entries, and a deleted one stays named and marked in its s
   await dialog.getByRole('combobox', { name: /Search/ }).fill('beac')
   await dialog.getByRole('option', { name: /Beacon/ }).click()
   await dialog.getByLabel('Add pictures').setInputFiles(picture('switch.png'))
-  await dialog.getByLabel('Credit for picture 1').selectOption('own')
+  await dialog.getByLabel('Caption of picture 1').fill('Where it is')
   await dialog.getByRole('button', { name: 'Save entry' }).click()
   const details = page.getByRole('complementary', { name: 'Cockpit details' })
-  await expect(details).toContainText('My own picture')
+  await expect(details).toContainText('Where it is')
   await expect(details).toContainText('JOY_BTN4')
 
   const { cockpit } = await (await fetch(`${app.url}/api/aircraft/${aircraft}/content`)).json()

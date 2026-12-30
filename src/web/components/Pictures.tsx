@@ -1,10 +1,9 @@
-import { ArrowDown, ArrowUp, Circle, MoveUpRight, Square, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, Circle, MoveUpRight, Pencil, Square, Trash2, Type } from 'lucide-react'
 import { useRef, useState, type PointerEvent } from 'react'
-import type { Annotation, Picture, Source } from '../../shared/procedures.ts'
+import type { Annotation, Picture } from '../../shared/procedures.ts'
 import { messageOf } from '../api.ts'
 import { cn } from '../lib/utils.ts'
 import type { PictureDrafts, UrlOf } from '../pictures.ts'
-import { CreditEditor, CreditLine } from './Sources.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
@@ -30,10 +29,8 @@ function Drawing({ picture, annotations, selected }: { picture: Picture; annotat
   )
 }
 
-type Shared = { urlOf: UrlOf; sources: Source[] }
-
-/** Pictures with captions and credits. Selecting one enlarges it. */
-export function PictureList({ pictures, urlOf, sources, first }: Shared & { pictures: Picture[]; first?: string }) {
+/** Pictures with captions. Selecting one enlarges it. */
+export function PictureList({ pictures, urlOf, first }: { pictures: Picture[]; urlOf: UrlOf; first?: string }) {
   const [open, setOpen] = useState<Picture>()
   const ordered = [...pictures].sort((a, b) => Number(b.id === first) - Number(a.id === first))
   const alt = (picture: Picture) => [picture.state, picture.caption].filter(Boolean).join(': ') || 'Picture'
@@ -45,7 +42,7 @@ export function PictureList({ pictures, urlOf, sources, first }: Shared & { pict
             <img src={urlOf(picture)} alt={alt(picture)} className="w-full rounded" style={{ aspectRatio: `${picture.width} / ${picture.height}` }} />
             <Drawing picture={picture} annotations={picture.annotations} />
           </button>
-          <Caption picture={picture} sources={sources} />
+          <Caption picture={picture} />
         </li>
       ))}
       {open && (
@@ -54,23 +51,20 @@ export function PictureList({ pictures, urlOf, sources, first }: Shared & { pict
             <img src={urlOf(open)} alt={alt(open)} className="size-full" />
             <Drawing picture={open} annotations={open.annotations} />
           </div>
-          <Caption picture={open} sources={sources} />
+          <Caption picture={open} />
         </Dialog>
       )}
     </ul>
   )
 }
 
-const Caption = ({ picture, sources }: { picture: Picture; sources: Source[] }) => (
-  <div className="mt-1 text-sm">
-    {(picture.state || picture.caption) && <p className="break-words">{picture.state && <strong>{picture.state}{picture.caption && ': '}</strong>}{picture.caption}</p>}
-    <p className="text-xs text-muted">{picture.personal ? 'My own picture' : picture.credit ? <CreditLine citation={picture.credit} sources={sources} /> : 'No source given'}</p>
-  </div>
+const Caption = ({ picture }: { picture: Picture }) => (picture.state || picture.caption) && (
+  <p className="mt-1 text-sm break-words">{picture.state && <strong>{picture.state}{picture.caption && ': '}</strong>}{picture.caption}</p>
 )
 
-export function PictureListEditor({ pictures, onChange, drafts, sources }: { pictures: Picture[]; onChange: (pictures: Picture[]) => void; drafts: PictureDrafts; sources: Source[] }) {
+export function PictureListEditor({ pictures, onChange, drafts }: { pictures: Picture[]; onChange: (pictures: Picture[]) => void; drafts: PictureDrafts }) {
   const [problem, setProblem] = useState<string>()
-  const [drawing, setDrawing] = useState<string>()
+  const [annotating, setAnnotating] = useState<string>()
   const latest = useRef(pictures)
   latest.current = pictures
   const update = (id: string, change: Partial<Picture>) => onChange(pictures.map((picture) => (picture.id === id ? { ...picture, ...change } : picture)))
@@ -91,14 +85,14 @@ export function PictureListEditor({ pictures, onChange, drafts, sources }: { pic
       }
     }
   }
-  const open = pictures.find(({ id }) => id === drawing)
+  const open = pictures.find(({ id }) => id === annotating)
   const field = 'h-8 w-full rounded border border-line bg-canvas px-2 text-sm'
   return (
     <div>
       <ul className="space-y-3">
         {pictures.map((picture, index) => (
           <li key={picture.id} className="flex gap-3 rounded border border-line p-2">
-            <button type="button" aria-label={`Draw on picture ${index + 1}`} onClick={() => setDrawing(picture.id)} className="relative w-36 shrink-0 cursor-pointer self-start">
+            <button type="button" aria-label={`Annotate picture ${index + 1}`} onClick={() => setAnnotating(picture.id)} className="relative w-36 shrink-0 cursor-pointer self-start">
               <img src={drafts.urlOf(picture)} alt="" className="w-full rounded" style={{ aspectRatio: `${picture.width} / ${picture.height}` }} />
               <Drawing picture={picture} annotations={picture.annotations} />
             </button>
@@ -107,15 +101,8 @@ export function PictureListEditor({ pictures, onChange, drafts, sources }: { pic
                 <input aria-label={`Caption of picture ${index + 1}`} placeholder="Caption" value={picture.caption} maxLength={300} onChange={(event) => update(picture.id, { caption: event.target.value })} className={field} />
                 <input aria-label={`State shown in picture ${index + 1}`} placeholder="State, such as ON" value={picture.state ?? ''} maxLength={300} onChange={(event) => update(picture.id, { state: event.target.value || undefined })} className={cn(field, 'w-40')} />
               </div>
-              <CreditEditor
-                label={`picture ${index + 1}`}
-                personal={picture.personal}
-                citation={picture.credit}
-                sources={sources}
-                onChange={(personal, credit) => update(picture.id, { personal: personal || undefined, credit })}
-              />
               <div className="flex gap-1">
-                <Button variant="outline" className="h-8" onClick={() => setDrawing(picture.id)}>Draw on it</Button>
+                <Button variant="outline" className="h-8" onClick={() => setAnnotating(picture.id)}><Pencil aria-hidden="true" />Annotate</Button>
                 <Button variant="ghost" size="icon" className="size-8" aria-label={`Move picture ${index + 1} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></Button>
                 <Button variant="ghost" size="icon" className="size-8" aria-label={`Move picture ${index + 1} down`} disabled={index === pictures.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></Button>
                 <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove picture ${index + 1}`} onClick={() => onChange(pictures.filter(({ id }) => id !== picture.id))}><Trash2 aria-hidden="true" /></Button>
@@ -129,7 +116,7 @@ export function PictureListEditor({ pictures, onChange, drafts, sources }: { pic
         <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => { void add([...(event.target.files ?? [])]); event.target.value = '' }} />
       </label>
       {problem && <p role="alert" className="mt-2 text-sm text-warning">{problem}</p>}
-      {open && <DrawDialog picture={open} url={drafts.urlOf(open)} onChange={(annotations) => update(open.id, { annotations })} onClose={() => setDrawing(undefined)} />}
+      {open && <AnnotateDialog picture={open} url={drafts.urlOf(open)} onChange={(annotations) => update(open.id, { annotations })} onClose={() => setAnnotating(undefined)} />}
     </div>
   )
 }
@@ -138,7 +125,7 @@ const colors = { Yellow: '#ffd84d', Red: '#ff5a4f', Blue: '#5ab8ff', White: '#ff
 const drawTools = { arrow: MoveUpRight, rectangle: Square, circle: Circle, text: Type }
 
 /** Draws arrows, shapes and text over a picture. The picture itself is never changed. */
-function DrawDialog({ picture, url, onChange, onClose }: { picture: Picture; url: string; onChange: (annotations: Annotation[]) => void; onClose: () => void }) {
+function AnnotateDialog({ picture, url, onChange, onClose }: { picture: Picture; url: string; onChange: (annotations: Annotation[]) => void; onClose: () => void }) {
   const [tool, setTool] = useState<Annotation['type']>('arrow')
   const [color, setColor] = useState(colors.Yellow)
   const [text, setText] = useState('')
@@ -154,7 +141,7 @@ function DrawDialog({ picture, url, onChange, onClose }: { picture: Picture; url
   }
   const drawn = current ? [...annotations, current] : annotations
   return (
-    <Dialog title="Draw on picture" description="The original picture stays unchanged." size="full" onClose={onClose}>
+    <Dialog title="Annotate picture" description="The original picture stays unchanged." size="full" onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Tool" className="flex gap-1">
           {(Object.keys(drawTools) as Annotation['type'][]).map((name) => {
@@ -203,14 +190,14 @@ function DrawDialog({ picture, url, onChange, onClose }: { picture: Picture; url
           </div>
         </div>
         <div className="w-52 shrink-0 text-sm">
-          <h3 className="font-semibold">Drawings</h3>
-          {!annotations.length && <p className="mt-1 text-muted">Drag on the picture to draw.</p>}
+          <h3 className="font-semibold">Annotations</h3>
+          {!annotations.length && <p className="mt-1 text-muted">Drag on the picture to add one.</p>}
           <ul className="mt-1">
             {annotations.map((item, index) => (
               <li key={index} onMouseEnter={() => setSelected(index)} onMouseLeave={() => setSelected(undefined)} className="flex items-center gap-2 py-0.5">
                 <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: item.color }} />
                 <span className="min-w-0 flex-1 truncate capitalize">{item.type === 'text' ? item.text : item.type}</span>
-                <Button variant="ghost" size="icon" className="size-7" aria-label={`Remove drawing ${index + 1}`} onClick={() => { setSelected(undefined); onChange(annotations.filter((_, other) => other !== index)) }}><Trash2 aria-hidden="true" /></Button>
+                <Button variant="ghost" size="icon" className="size-7" aria-label={`Remove annotation ${index + 1}`} onClick={() => { setSelected(undefined); onChange(annotations.filter((_, other) => other !== index)) }}><Trash2 aria-hidden="true" /></Button>
               </li>
             ))}
           </ul>

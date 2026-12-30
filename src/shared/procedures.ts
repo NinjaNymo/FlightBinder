@@ -7,9 +7,6 @@ const shortText = z.string().trim().max(300, 'Use 300 characters or fewer.')
 const longText = z.string().max(20_000, 'This text is too long.')
 const fraction = z.number().min(0).max(1)
 
-/** Where a source supports something, such as "p. 42" or "3:15". */
-const citationSchema = z.strictObject({ source: z.uuid(), place: shortText.optional() })
-
 /** A drawing over a picture. Positions are fractions, so the picture itself stays unchanged. */
 const annotationSchema = z.strictObject({
   type: z.enum(['arrow', 'rectangle', 'circle', 'text']),
@@ -30,9 +27,6 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
     caption: shortText,
     /** What the picture shows, such as "ON". */
     state: shortText.optional(),
-    /** Made by the pilot, so it needs no source. */
-    personal: z.boolean().optional(),
-    credit: citationSchema.optional(),
     annotations: z.array(annotationSchema).max(100),
   })
   const images = z.array(image).max(50)
@@ -62,11 +56,8 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
     learningOnly: z.boolean(),
     /** Short text for learning mode and the in-flight checklist. */
     instruction: line,
-    explanation: z.array(block).max(200),
-    /** Personal notes. Sharing leaves them out unless the pilot includes them. */
-    notes: longText,
+    details: z.array(block).max(200),
     images,
-    citations: z.array(citationSchema).max(50),
   })
   const section = z.strictObject({ id, name: z.string().trim().max(120, 'Use 120 characters or fewer.'), steps: z.array(step).max(500) })
 
@@ -79,7 +70,6 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
       location: shortText,
       description: longText,
       images,
-      citations: z.array(citationSchema).max(50),
       /** DCS actions that operate it. */
       actions: z.array(z.string().max(300)).max(50),
     },
@@ -100,20 +90,15 @@ export const actionImagesFileSchema = z.strictObject({
   schemaVersion,
   actions: z.array(z.strictObject({ action: z.string(), images: stored.images })),
 })
-/** `sources.json`: manuals, videos and other material, shared by all aircraft. */
-const source = { title: nameSchema, author: shortText, link: shortText, note: shortText }
-export const sourcesFileSchema = z.strictObject({ schemaVersion, sources: z.array(z.strictObject({ id: z.uuid(), ...source })) })
 
 const version = z.string()
 export const procedureSchema = procedureFileSchema.omit({ schemaVersion: true }).extend({ version })
 export const cockpitEntrySchema = cockpitFileSchema.omit({ schemaVersion: true }).extend({ version })
-export const sourceSchema = z.strictObject({ id: z.uuid(), ...source, version })
 /** Everything the pilot wrote for one aircraft. */
 export const contentSchema = z.object({
   procedures: z.array(procedureSchema),
   cockpit: z.array(cockpitEntrySchema),
   actionImages: z.array(z.object({ action: z.string(), images: stored.images })),
-  sources: z.array(sourceSchema),
   problems: z.array(z.object({ file: z.string(), problem: z.string() })),
 })
 
@@ -122,14 +107,11 @@ export const saveProcedureSchema = z.strictObject({ version: version.optional(),
 export const saveCockpitSchema = z.strictObject({ version: version.optional(), entry: z.strictObject(draft.cockpit), uploads })
 /** `previous` is what the pilot saw, to detect stale edits. */
 export const saveActionImagesSchema = z.strictObject({ action: z.string(), images: draft.images, previous: stored.images, uploads })
-export const saveSourceSchema = z.strictObject({ version: version.optional(), source: z.strictObject(source) })
 export const removeSchema = z.strictObject({ version })
 
 export type Content = z.infer<typeof contentSchema>
 export type SavedProcedure = z.infer<typeof procedureSchema>
 export type SavedCockpitEntry = z.infer<typeof cockpitEntrySchema>
-export type Source = z.infer<typeof sourceSchema>
-export type SourceDraft = z.infer<typeof saveSourceSchema>['source']
 export type Upload = z.infer<typeof uploads>[number]
 
 export type Procedure = z.infer<typeof saveProcedureSchema>['procedure']
@@ -138,9 +120,8 @@ export type Step = Section['steps'][number]
 export type StepType = Step['type']
 export type Line = Step['instruction']
 export type Inline = Line[number]
-export type Block = Step['explanation'][number]
+export type Block = Step['details'][number]
 export type Reference = Extract<Inline, { reference: unknown }>['reference']
 export type CockpitEntry = z.infer<typeof saveCockpitSchema>['entry']
 export type Picture = CockpitEntry['images'][number]
-export type Citation = z.infer<typeof citationSchema>
 export type Annotation = z.infer<typeof annotationSchema>

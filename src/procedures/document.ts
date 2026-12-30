@@ -11,7 +11,7 @@ export const stepTypes: Record<StepType, { label: string; symbol: string }> = {
 }
 
 export const emptyStep = (id: string): Step =>
-  ({ id, type: 'instruction', learningOnly: false, instruction: [], explanation: [], notes: '', images: [], citations: [] })
+  ({ id, type: 'instruction', learningOnly: false, instruction: [], details: [], images: [] })
 
 export const stepsOf = (procedure: Pick<Procedure, 'sections'>) => procedure.sections.flatMap(({ steps }) => steps)
 
@@ -85,8 +85,8 @@ export function removeSection(procedure: Procedure, id: string): Procedure {
 
 export const linesOf = (blocks: Block[]): Line[] => blocks.flatMap((block) => ('paragraph' in block ? [block.paragraph] : block.items))
 const referencesInLine = (line: Line) => line.flatMap((item) => ('reference' in item ? [item.reference] : []))
-/** Every mention in a step, first in the instruction and then in the explanation. */
-export const referencesIn = (step: Step): Reference[] => [step.instruction, ...linesOf(step.explanation)].flatMap(referencesInLine)
+/** Every mention in a step, first in the instruction and then in the details. */
+export const referencesIn = (step: Step): Reference[] => [step.instruction, ...linesOf(step.details)].flatMap(referencesInLine)
 
 export const lineText = (line: Line) => line.map((item) => ('reference' in item ? item.reference.label : item.text)).join('')
 

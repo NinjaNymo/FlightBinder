@@ -3,14 +3,14 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { SCHEMA_VERSION } from '../shared/aircraft.ts'
 import {
-  actionImagesFileSchema, cockpitFileSchema, procedureFileSchema, sourcesFileSchema,
-  type Content, type Picture, type Procedure, type saveActionImagesSchema, type saveCockpitSchema, type saveProcedureSchema, type saveSourceSchema, type Source, type Upload,
+  actionImagesFileSchema, cockpitFileSchema, procedureFileSchema,
+  type Content, type Picture, type Procedure, type saveActionImagesSchema, type saveCockpitSchema, type saveProcedureSchema, type Upload,
 } from '../shared/procedures.ts'
 import { z } from '../shared/zod.ts'
 import { byText } from './dcs-store.ts'
 import { readUploads, removeImages } from './images.ts'
 import { RequestProblem } from './problem.ts'
-import { formatJson, writeFileSafely, type FileChange } from './storage/files.ts'
+import { formatJson, type FileChange } from './storage/files.ts'
 import { explain, recordFolders, type Library } from './storage/library.ts'
 
 const versionOf = (text: string) => createHash('sha256').update(text).digest('hex')
@@ -48,14 +48,8 @@ async function readActionImages(library: Library, aircraft: string) {
   return existsSync(file) ? actionImagesFileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).actions : []
 }
 
-async function readSources(library: Library): Promise<Source[]> {
-  const file = library.file('sources.json')
-  const { sources } = existsSync(file) ? sourcesFileSchema.parse(JSON.parse(await readFile(file, 'utf8'))) : { sources: [] }
-  return sources.map((source) => ({ ...source, version: versionOf(JSON.stringify(source)) }))
-}
-
 async function load(library: Library, aircraft: string): Promise<Content> {
-  const content: Content = { procedures: [], cockpit: [], actionImages: [], sources: [], problems: [] }
+  const content: Content = { procedures: [], cockpit: [], actionImages: [], problems: [] }
   const attempt = async (file: string, work: () => Promise<void>) => {
     await work().catch((error) => content.problems.push({ file, problem: explain(error) }))
   }
@@ -66,10 +60,8 @@ async function load(library: Library, aircraft: string): Promise<Content> {
     await attempt(`aircraft/${aircraft}/cockpit/${id}.json`, async () => void content.cockpit.push(await readItem(library, aircraft, 'cockpit', id)))
   }
   await attempt(`aircraft/${aircraft}/action-images.json`, async () => void (content.actionImages = await readActionImages(library, aircraft)))
-  await attempt('sources.json', async () => void (content.sources = await readSources(library)))
   content.procedures.sort(byName)
   content.cockpit.sort(byName)
-  content.sources.sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }) || byText(a.id, b.id))
   return content
 }
 
@@ -188,40 +180,5 @@ export function saveActionImages(library: Library, aircraft: string, input: z.in
     changes.push({ path: `aircraft/${aircraft}/action-images.json`, content: formatJson(actionImagesFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })) })
     await library.commit(changes)
     await removeImages(library, ['aircraft', aircraft], [...before].filter((file) => !files.has(file)))
-  })
-}
-
-const writeSources = (library: Library, sources: Source[]) =>
-  writeFileSafely(library.file('sources.json'), formatJson(sourcesFileSchema.parse({ schemaVersion: SCHEMA_VERSION, sources: sources.map(({ version: _, ...source }) => source) })))
-
-export function saveSource(library: Library, id: string | undefined, { version, source }: z.infer<typeof saveSourceSchema>): Promise<Source> {
-  return library.change(async () => {
-    const sources = await readSources(library)
-    const index = sources.findIndex((item) => item.id === id)
-    if (id && index < 0) throw new RequestProblem(404, 'not-found', 'This source is no longer in the library.')
-    if (id && sources[index]!.version !== version) throw new RequestProblem(409, 'stale', 'This source was changed somewhere else.')
-    if (source.link && !/^https?:\/\//i.test(source.link)) throw new RequestProblem(422, 'invalid', 'Start the link with http:// or https://, or leave it empty.')
-    const saved = { id: id ?? randomUUID(), ...source, version: '' }
-    sources.splice(index < 0 ? sources.length : index, index < 0 ? 0 : 1, saved)
-    await writeSources(library, sources)
-    return (await readSources(library)).find((item) => item.id === saved.id)!
-  })
-}
-
-/** Refused while anything cites the source, so no credit is lost. */
-export function removeSource(library: Library, id: string, version: string): Promise<void> {
-  return library.change(async () => {
-    const sources = await readSources(library)
-    const current = sources.find((item) => item.id === id)
-    if (!current) throw new RequestProblem(404, 'not-found', 'This source is no longer in the library.')
-    if (current.version !== version) throw new RequestProblem(409, 'stale', 'This source was changed somewhere else.')
-    for (const aircraft of await recordFolders(library.root, 'aircraft')) {
-      const { procedures, cockpit, actionImages, problems } = await load(library, aircraft)
-      if (problems.length) throw new RequestProblem(422, 'in-use', `FlightBinder cannot check where this source is used, because ${problems[0]!.file} could not be read.`)
-      // An identifier is unique, so finding it anywhere means it is cited.
-      const using = [...procedures, ...cockpit, ...actionImages.map((item) => ({ ...item, name: 'the pictures of an action' }))].find((item) => JSON.stringify(item).includes(id))
-      if (using) throw new RequestProblem(422, 'in-use', `This source is still cited in ${using.name}. Remove it there first.`)
-    }
-    await writeSources(library, sources.filter((item) => item.id !== id))
   })
 }

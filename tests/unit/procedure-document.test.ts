@@ -57,7 +57,7 @@ test('converts text for the editor and back without loss', () => {
 })
 
 test('finds mentions, their targets and where an item is used', () => {
-  const step = { ...emptyStep('a'), instruction: line, explanation: [{ list: 'bullet' as const, items: [[{ reference: { ...reference, id: 'd2' } }]] }] }
+  const step = { ...emptyStep('a'), instruction: line, details: [{ list: 'bullet' as const, items: [[{ reference: { ...reference, id: 'd2' } }]] }] }
   expect(referencesIn(step).map(({ id }) => id)).toEqual(['d1', 'd2'])
   expect(lineText(line)).toBe('Set Old name now or later')
   const actions = [{ id: 'd1', name: 'Full name ', alias: 'Short' }] as Action[]

@@ -15,7 +15,6 @@ import { Notice } from './Notice.tsx'
 import { PictureListEditor } from './Pictures.tsx'
 import { LineView, ProcedureReader, TypeBadge } from './ProcedureReader.tsx'
 import { ReferenceContext, RichTextEditor, type ReferenceTools } from './RichText.tsx'
-import { CitationsEditor } from './Sources.tsx'
 import { Button } from './ui/button.tsx'
 
 type Props = {
@@ -227,8 +226,8 @@ function StepRow({ step, number, open, content, data, drafts, onOpen, onChange, 
   onOpen: () => void; onChange: (part: Partial<Step>) => void; onEnter: () => void; onShift: (by: -1 | 1) => void; onRemove: () => void; onDrag: (on: boolean) => void
 }) {
   const [removing, setRemoving] = useState(false)
-  const filled = lineText(step.instruction).trim() || step.explanation.length || step.notes || step.images.length || step.citations.length
-  const extras = [step.explanation.length && 'explanation', step.notes && 'notes', step.images.length && `${step.images.length} ${step.images.length === 1 ? 'picture' : 'pictures'}`, step.citations.length && 'sources'].filter(Boolean)
+  const filled = lineText(step.instruction).trim() || step.details.length || step.images.length
+  const extras = [step.details.length && 'details', step.images.length && `${step.images.length} ${step.images.length === 1 ? 'picture' : 'pictures'}`].filter(Boolean)
   const grip = (
     <span
       draggable
@@ -277,26 +276,11 @@ function StepRow({ step, number, open, content, data, drafts, onOpen, onChange, 
             ) : <Button variant="ghost" size="icon" aria-label={`Delete step ${number}`} onClick={() => (filled ? setRemoving(true) : onRemove())}><Trash2 aria-hidden="true" /></Button>}
           </span>
         </div>
-        <details open={extras.length > 0 || undefined} className="group">
-          <summary className="cursor-pointer text-sm text-accent">Explanation, notes, pictures and sources</summary>
-          <div className="mt-3 space-y-4">
-            <div>
-              <h4 className="mb-1 text-sm font-medium">Explanation</h4>
-              <RichTextEditor kind="blocks" label={`Explanation of step ${number}`} value={step.explanation} onChange={(explanation) => onChange({ explanation })} />
-            </div>
-            <label className="block text-sm font-medium">Personal notes
-              <textarea rows={2} value={step.notes} onChange={(event) => onChange({ notes: event.target.value })} className="mt-1 w-full rounded border border-line bg-canvas px-3 py-2 font-normal" />
-            </label>
-            <div>
-              <h4 className="mb-1 text-sm font-medium">Pictures</h4>
-              <PictureListEditor pictures={step.images} onChange={(images) => onChange({ images })} drafts={drafts} sources={content.sources} />
-            </div>
-            <div>
-              <h4 className="mb-1 text-sm font-medium">Sources</h4>
-              <CitationsEditor citations={step.citations} sources={content.sources} onChange={(citations) => onChange({ citations })} />
-            </div>
-          </div>
-        </details>
+        <div>
+          <h4 className="mb-1 text-sm font-medium">Details</h4>
+          <RichTextEditor kind="blocks" label={`Details of step ${number}`} placeholder="Optional. Explain why, or what to look for." value={step.details} onChange={(details) => onChange({ details })} />
+        </div>
+        <PictureListEditor pictures={step.images} onChange={(images) => onChange({ images })} drafts={drafts} />
       </div>
     </div>
   )

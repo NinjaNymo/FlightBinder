@@ -19,7 +19,6 @@ aircraft/<id>/
 hardware/<id>/
   device.json                 one physical device, shared by all aircraft
   images/<id>.png             pictures, exactly as supplied (.png, .jpg or .webp)
-sources.json                  manuals and other sources, shared by all aircraft
 .flightbinder/                temporary work, never content
 ```
 
@@ -67,14 +66,13 @@ The bindings shown in the app are combined from these files on every request. Im
 | Part | Content |
 | --- | --- |
 | Procedure | `name` and `sections`, each with a `name` (may be empty) and ordered `steps` |
-| Step | `type`, `learningOnly`, a short `instruction`, an `explanation` of paragraphs and lists, personal `notes`, `images` and `citations` |
+| Step | `type`, `learningOnly`, a short `instruction`, `details` as paragraphs and lists, and `images` |
 | Text | A list of parts. Each is `text`, optionally `bold` or `italic`, or a `reference`. |
 | Reference | `kind` (`action` or `cockpit`), `id`, the last known `label`, and an optional expected `state` and `image` |
-| Image | `file`, size, `caption`, optional `state`, a `credit` or `personal`, and `annotations` as fractions of the picture |
-| Citation | A `source` and an optional `place`, such as a page or time |
-| Cockpit entry | `name`, `kind`, `location`, `description`, `images`, `citations` and related `actions` |
+| Image | `file`, size, `caption`, optional `state`, and `annotations` as fractions of the picture |
+| Cockpit entry | `name`, `kind`, `location`, `description`, `images` and related `actions` |
 
-Steps never contain bindings. If a referenced item is deleted, the step keeps its label and marks it. A source cannot be deleted while it is cited. Pictures are deleted after the content is saved without them.
+Steps never contain bindings. If a referenced item is deleted, the step keeps its label and marks it. Pictures are deleted after the content is saved without them.
 
 ### Hardware
 
@@ -110,6 +108,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 | --- | --- | --- |
 | 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3.1 the hardware files, without changing existing ones. |
 | 2 | 0.4.0-m3.2 | Hardware markers can hold a label position. Existing content only gets the new version number. 0.5.0-m4 added procedures, cockpit entries, pictures and sources without changing existing files. |
+| 3 | 0.5.0-m4.1 | A step's `explanation` is now `details`. Personal notes, sources and credits are removed. |
 
 ## Version control
 

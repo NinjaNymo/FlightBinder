@@ -14,7 +14,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
 | `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
 | `src/procedures` | Changes to a procedure and lookup of its references. Pure functions. |
-| `src/server/content.ts` | Procedures, cockpit entries, action pictures and sources |
+| `src/server/content.ts` | Procedures, cockpit entries and action pictures |
 | `src/server/images.ts` | Checking, serving and removing pictures |
 | `src/server/hardware.ts` | Device layouts and pictures |
 | `src/server/categories.ts` | Category editing |
@@ -86,6 +86,7 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | Lua profiles are read by a small data parser | No Lua code can run and no Lua dependency is needed. |
 | Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for these file sizes. |
 | Procedures are edited with Tiptap | Mentions behave as single units in the text, and typing, undo and pasting are reliable. It roughly doubles the size of the web app, which is loaded only from the local server. |
+| There is no source library | A picture's caption can hold a credit. A separate library made the step editor harder to use. |
 | Typing `@` opens a list with its own search field | Names with spaces work, and items can be created from it without disturbing the sentence. |
 | Pictures are recognised by their content, and SVG is refused | An SVG can contain scripts. Pictures are stored unchanged and served with a fixed type. |
 | The security policy allows `blob:` images | Needed to show a chosen picture before it is saved. |

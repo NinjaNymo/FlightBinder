@@ -12,7 +12,6 @@ import { Alternatives } from './Combo.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureList, PictureListEditor } from './Pictures.tsx'
 import { ReferenceSearch } from './ReferenceSearch.tsx'
-import { CitationsEditor, SourceList } from './Sources.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
@@ -40,7 +39,7 @@ export function CockpitWorkspace({ aircraft, route, navigate }: { aircraft: Airc
       {content.cockpit.length ? (
         <>
           <div className="flex gap-3">
-            <input type="search" aria-label="Search cockpit reference" placeholder="Search name, location or notes" value={text} onChange={(event) => setText(event.target.value)} className="h-9 w-80 rounded border border-line bg-panel px-3 text-sm" />
+            <input type="search" aria-label="Search cockpit reference" placeholder="Search name, location or description" value={text} onChange={(event) => setText(event.target.value)} className="h-9 w-80 rounded border border-line bg-panel px-3 text-sm" />
             <Button className="ml-auto" onClick={() => setEditing('new')}>Add entry</Button>
           </div>
           <div className="flex min-h-0 flex-1 gap-4">
@@ -136,8 +135,7 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
       <ExpectedState mention={mention} pictures={entry.images} />
       {entry.location && <DetailPart title="Location"><p className="text-sm break-words">{entry.location}</p></DetailPart>}
       {entry.description && <p className="text-sm break-words whitespace-pre-wrap">{entry.description}</p>}
-      {entry.images.length > 0 && <PictureList pictures={entry.images} urlOf={savedPictureUrl(aircraftId)} sources={content.sources} first={mention?.image} />}
-      {entry.citations.length > 0 && <DetailPart title="Sources"><SourceList citations={entry.citations} sources={content.sources} /></DetailPart>}
+      {entry.images.length > 0 && <PictureList pictures={entry.images} urlOf={savedPictureUrl(aircraftId)} first={mention?.image} />}
       {entry.actions.length > 0 && (
         <DetailPart title="Related actions">
           <ul className="space-y-2 text-sm">
@@ -163,7 +161,7 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
       {dialog === 'remove' && (
         <Dialog title="Delete entry?" onClose={() => setDialog(undefined)}>
           <Notice title="This cannot be undone">
-            <p><strong className="break-words">{entry.name}</strong>, its notes and its pictures will be permanently deleted.</p>
+            <p><strong className="break-words">{entry.name}</strong> and its pictures will be permanently deleted.</p>
             {uses.length > 0 && <p className="mt-2">It is used in {uses.map(({ procedure }) => procedure.name).join(', ')}. Those steps keep the name but mark it as no longer available.</p>}
           </Notice>
           {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
@@ -177,7 +175,7 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
   )
 }
 
-const empty: CockpitEntry = { name: '', kind: 'control', location: '', description: '', images: [], citations: [], actions: [] }
+const empty: CockpitEntry = { name: '', kind: 'control', location: '', description: '', images: [], actions: [] }
 
 export function EntryDialog({ aircraftId, content, bindings, entry, start, onClose, onSaved }: {
   aircraftId: string; content: Content; bindings?: Bindings; entry?: SavedCockpitEntry; start?: Pick<CockpitEntry, 'name' | 'kind'>; onClose: () => void; onSaved: (entry: SavedCockpitEntry) => void
@@ -223,7 +221,7 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, onClo
         </label>
         <section>
           <h3 className="mb-2 text-sm font-medium">Pictures</h3>
-          <PictureListEditor pictures={draft.images} onChange={(images) => set({ images })} drafts={pictures} sources={content.sources} />
+          <PictureListEditor pictures={draft.images} onChange={(images) => set({ images })} drafts={pictures} />
         </section>
         <section>
           <h3 className="mb-2 text-sm font-medium">Related DCS actions</h3>
@@ -240,10 +238,6 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, onClo
               <ReferenceSearch actions={(bindings?.actions ?? []).filter(({ id }) => !draft.actions.includes(id))} onCancel={() => setPicking(false)} onPick={({ id }) => { set({ actions: [...draft.actions, id] }); setPicking(false) }} />
             </div>
           ) : <Button variant="outline" className="mt-2 h-8" onClick={() => setPicking(true)}>Add related action</Button>}
-        </section>
-        <section>
-          <h3 className="mb-2 text-sm font-medium">Sources</h3>
-          <CitationsEditor citations={draft.citations} sources={content.sources} onChange={(citations) => set({ citations })} />
         </section>
         {problem && (
           <div role="alert" className="text-sm text-warning">
@@ -285,7 +279,7 @@ export function ActionPicturesDialog({ aircraftId, actionId, name, content, onCl
   const close = () => (changed && !leaving ? setLeaving(true) : onClose())
   return (
     <Dialog title="Cockpit pictures" description={name} size="wide" onClose={close}>
-      <PictureListEditor pictures={images} onChange={setImages} drafts={drafts} sources={content.sources} />
+      <PictureListEditor pictures={images} onChange={setImages} drafts={drafts} />
       {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
       {leaving ? (
         <div className="mt-6"><Notice title="Discard your changes?">

@@ -102,7 +102,7 @@ try {
   }, 'PUT')
   const hardware = api(offline, '/api/hardware')
   assert.equal(hardware.devices[0].views.length, 1)
-  const steps = [{ id: 'new-2', type: 'instruction', learningOnly: false, instruction: [{ text: 'Example' }], explanation: [], notes: '', citations: [], images: [{ id: 'new-3', width: 30, height: 20, caption: '', annotations: [] }] }]
+  const steps = [{ id: 'new-2', type: 'instruction', learningOnly: false, instruction: [{ text: 'Example' }], details: [], images: [{ id: 'new-3', width: 30, height: 20, caption: '', annotations: [] }] }]
   api(offline, `/api/aircraft/${saved.id}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps }] }, uploads: [{ id: 'new-3', content: png(30, 20).toString('base64') }] })
   const content = api(offline, `/api/aircraft/${saved.id}/content`)
   assert.equal(content.procedures.length, 1)

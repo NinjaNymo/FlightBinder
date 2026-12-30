@@ -1,6 +1,6 @@
 import { z } from './zod.ts'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 export const aircraftNameSchema = z
   .string('Enter a name.')

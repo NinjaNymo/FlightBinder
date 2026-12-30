@@ -1,5 +1,5 @@
 import { NodeSelection } from '@tiptap/pm/state'
-import { Editor, EditorContent, Node, useEditor, type JSONContent } from '@tiptap/react'
+import { Editor, EditorContent, Extension, Node, useEditor, type JSONContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { AtSign, Bold, Italic, List, ListOrdered } from 'lucide-react'
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
@@ -50,6 +50,12 @@ const blockExtensions = [
       return { Enter: () => this.editor.commands.splitListItem('listItem') }
     },
   }),
+  Extension.create({
+    name: 'newLine',
+    addKeyboardShortcuts() {
+      return { 'Shift-Enter': () => this.editor.commands.enter() }
+    },
+  }),
   ReferenceNode,
 ]
 
@@ -60,7 +66,7 @@ type Props = Common & (
 )
 type Picker = { left: number; top: number; replace?: number }
 
-/** Edits an instruction or an explanation. Typing @ opens the list of items to mention. */
+/** Edits an instruction or the details of a step. Typing @ opens the list of items to mention. */
 export function RichTextEditor(props: Props) {
   const tools = useContext(ReferenceContext)
   const latest = useRef({ props, tools })
@@ -84,7 +90,7 @@ export function RichTextEditor(props: Props) {
     extensions: props.kind === 'line' ? lineExtensions : blockExtensions,
     content: initial,
     editorProps: {
-      attributes: { 'aria-label': props.label, role: 'textbox', 'aria-multiline': String(props.kind === 'blocks'), class: 'min-h-9 px-3 py-1.5 outline-none' },
+      attributes: { 'aria-label': props.label, role: 'textbox', 'aria-multiline': String(props.kind === 'blocks'), class: cn('px-3 py-1.5 outline-none', props.kind === 'line' ? 'min-h-9' : 'min-h-28') },
       handleTextInput: (_view, _from, _to, text) => {
         if (text !== '@') return false
         openPicker(editorRef.current!)

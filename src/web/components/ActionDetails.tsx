@@ -117,7 +117,7 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
       {content && (
         <>
           <Part title="Cockpit reference">
-            {pictures.length > 0 && <PictureList pictures={pictures} urlOf={savedPictureUrl(aircraftId)} sources={content.sources} first={mention?.image} />}
+            {pictures.length > 0 && <PictureList pictures={pictures} urlOf={savedPictureUrl(aircraftId)} first={mention?.image} />}
             {entries.map((entry) => (
               <p key={entry.id} className="mt-2 text-sm"><a href={formatRoute({ section: 'cockpit', aircraftId, entryId: entry.id })} className="text-accent underline">{entry.name}</a>{entry.location && <span className="text-muted"> · {entry.location}</span>}</p>
             ))}

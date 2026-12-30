@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-m4.1 (test version)
+
+- A step has one **Details** field instead of an explanation and personal notes. It is always visible in the step you edit and shows several lines.
+- Shift+Enter now starts a new line in Details. Before, it did nothing.
+- **Draw on it** is now **Annotate**.
+- Sources are removed. Credit someone in a picture's caption if you need to.
+
+Upgrade: change the image version. At the first start, the content is upgraded to format 3. Explanations become details. **Personal notes and all source credits in procedures, cockpit entries and pictures are deleted.** Older versions refuse the upgraded content, so copy the content folder first if you may want to go back. A leftover `sources.json` in the content folder is no longer used and can be deleted.
+
 ## 0.5.0-m4 (test version)
 
 - Write procedures with sections, step types, explanations, personal notes, pictures and sources.
