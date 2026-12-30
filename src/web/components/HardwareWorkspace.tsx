@@ -8,13 +8,13 @@ import type { Aircraft } from '../../shared/aircraft.ts'
 import type { Bindings } from '../../shared/dcs.ts'
 import type { HardwareDevice } from '../../shared/hardware.ts'
 import { api } from '../api.ts'
-import { isTextList, isTextRecord, useLoaded, usePreference } from '../hooks.ts'
+import { isTextList, isTextRecord, useLoaded, usePreference, useSize } from '../hooks.ts'
 import { cn } from '../lib/utils.ts'
 import type { Route } from '../navigation.ts'
 import { ActionDetails } from './ActionDetails.tsx'
 import { EditCategoriesDialog } from './CategoryDialogs.tsx'
 import { Combo } from './Combo.tsx'
-import { DeviceTile } from './DeviceTile.tsx'
+import { DeviceTile, imageUrl } from './DeviceTile.tsx'
 import { AddDeviceDialog, ManageDevicesDialog, RemoveDeviceDialog } from './HardwareDialogs.tsx'
 import { HardwareEditor } from './HardwareEditor.tsx'
 import { Notice } from './Notice.tsx'
@@ -191,7 +191,7 @@ export function HardwareWorkspace({ aircraft, route, navigate }: { aircraft: Air
                 </div>
                 {view ? (
                   <DeviceTile
-                    device={device} view={view} data={data} visibility={visibility} highlights={highlights} zoom={zoom}
+                    device={device} view={view} image={view.image && imageUrl(device.id, view.image)} data={data} visibility={visibility} highlights={highlights} zoom={zoom}
                     selectedAction={action} selectedControl={route.controlId} size={size}
                     onControl={(controlId) => go({ controlId, actionId: undefined })}
                     onAction={(actionId) => go({ actionId, controlId: undefined })}
@@ -227,14 +227,7 @@ export function HardwareWorkspace({ aircraft, route, navigate }: { aircraft: Air
 function Canvas({ count, zoom, onZoom, focus, children }: { count: number; zoom: number; onZoom: (zoom: number) => void; focus?: string; children: (size: { width: number; height: number }) => React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; y: number; left: number; top: number }>(undefined)
-  const [size, setSize] = useState<{ width: number; height: number }>()
-
-  useEffect(() => {
-    const element = ref.current!
-    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
+  const size = useSize(ref)
   useEffect(() => {
     const element = ref.current!
     const wheel = (event: WheelEvent) => {

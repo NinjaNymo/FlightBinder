@@ -35,7 +35,10 @@ const aircraftFormats: [RegExp, z.ZodType][] = [
 
 export const currentFormat: LibraryFormat = {
   version: SCHEMA_VERSION,
-  migrations: [],
+  migrations: [
+    // Format 2 allows a label position on hardware markers. Existing content has none, so nothing else changes.
+    { from: 1, migrate: () => {} },
+  ],
   validate: (file, content) => {
     if (file === 'library.json') return void libraryFileSchema.parse(content)
     if (/^hardware\/[^/]+\/device\.json$/.test(file)) return void hardwareFileSchema.parse(content)

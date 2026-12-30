@@ -18,13 +18,13 @@ hardware/<id>/
 .flightbinder/                temporary work, never content
 ```
 
-## Format 1
+## Format 2
 
 `library.json`
 
 ```json
 {
-  "schemaVersion": 1
+  "schemaVersion": 2
 }
 ```
 
@@ -32,7 +32,7 @@ hardware/<id>/
 
 ```json
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "id": "6f1c2f0e-3c1b-4b57-9f0a-0d6c1f7f2a11",
   "name": "Example Trainer"
 }
@@ -65,7 +65,7 @@ The bindings shown in the app are combined from these files on every request. Im
 | --- | --- |
 | `name`, `dcsDevice` | Your name, and the exact DCS device it belongs to. A macropad uses `Keyboard`. |
 | `controls` | Physical controls with a name and `inputs`. Each input has a `name`, such as "Up", and the `combo` DCS receives. No `combo` means it sends nothing or is not known. |
-| `views` | Pictures or blank canvases, with their size in pixels and `markers`. A marker places a `control`, or one `input` of it, using fractions of the view. A control can have markers in several views. |
+| `views` | Pictures or blank canvases, with their size in pixels and `markers`. A marker places a `control`, or one `input` of it, using fractions of the view. A control can have markers in several views. A marker's optional `label` holds the chosen `side` and `order` from the top. Without it, the app places the label. |
 
 A layout contains no actions. Bindings are matched by DCS device and input for the selected aircraft, so moving or renaming a control cannot change a binding. Replaced pictures are deleted after the new layout is saved.
 
@@ -90,6 +90,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 | Format | Introduced | Change |
 | --- | --- | --- |
 | 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3.1 the hardware files, without changing existing ones. |
+| 2 | 0.4.0-m3.2 | Hardware markers can hold a label position. Existing content only gets the new version number. |
 
 ## Version control
 

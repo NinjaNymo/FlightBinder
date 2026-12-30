@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0-m3.2 (test version)
+
+- Hardware labels are split at the middle of your marked controls instead of the middle of the picture, and their lines no longer cross.
+- **Arrange labels** in the layout editor moves a label to the other side or up and down. Each view has its own arrangement.
+
+Upgrade: change the image version. At the first start, the content is upgraded to format 2. Nothing is lost, but older versions refuse the upgraded content. Copy the content folder first if you may want to go back.
+
 ## 0.4.0-m3.1 (test version)
 
 - Add your own devices with one or more pictures each, such as front and back.

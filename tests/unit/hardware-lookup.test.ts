@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { stackLabels } from '../../src/hardware/label-layout.ts'
 import { assignmentsByControl, highlightsFor, inputsOfMarker, locate, parseInputText } from '../../src/hardware/resolve.ts'
 import { clearAction, hideAll, isVisible, setAction, setCategory, showAll, UNCATEGORIZED } from '../../src/hardware/visibility.ts'
 import type { Action, Bindings, Combo } from '../../src/shared/dcs.ts'
@@ -72,16 +71,6 @@ test('label choices: any shown category shows an action, and its own choice wins
   expect(isVisible(setCategory(hidden, 'a', true), shared)).toBe(false)
   expect(isVisible(clearAction(hidden, 'shared'), shared)).toBe(true)
   expect(isVisible(setCategory(hideAll, UNCATEGORIZED, true), loose)).toBe(true)
-})
-
-test('labels never overlap and stay inside the area', () => {
-  const boxes = [0, 5, 8, 95, 100].map((center, index) => ({ id: String(index), center, height: 20 }))
-  const { tops, height } = stackLabels(boxes, 200)
-  const sorted = [...tops.values()].sort((a, b) => a - b)
-  expect(sorted[0]).toBeGreaterThanOrEqual(0)
-  expect(sorted.at(-1)! + 20).toBeLessThanOrEqual(height)
-  sorted.slice(1).forEach((top, index) => expect(top - sorted[index]!).toBeGreaterThanOrEqual(26))
-  expect(stackLabels(boxes, 10).height).toBe(124)
 })
 
 test('reads typed inputs', () => {

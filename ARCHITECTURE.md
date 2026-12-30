@@ -49,6 +49,8 @@ A layout is edited as a draft in the browser and saved as a whole, with any new 
 
 Layouts know devices and inputs, not actions. `src/hardware/resolve.ts` matches them with the selected aircraft's bindings. An input that sends a whole combination, like a macropad key, matches that combination. Otherwise its main key matches, and the modifiers are shown as "Hold".
 
+Labels are split at the middle of the marked controls, balanced a little, and ordered so that their lines do not cross. This uses every marked control, so hiding labels never moves one to the other side. A position the pilot chooses always wins.
+
 ## Views and tabs
 
 While an editor has unsaved changes, leaving it needs confirmation.

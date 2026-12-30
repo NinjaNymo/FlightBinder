@@ -114,7 +114,7 @@ const versionTwo = (migrate: LibraryFormat['migrations'][number]['migrate']): Li
 test('creates an empty library once', async () => {
   await openLibrary(root)
   const first = await snapshot()
-  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 1\n}\n' })
+  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 2\n}\n' })
   await openLibrary(root)
   expect(await snapshot()).toEqual(first)
 })
@@ -130,6 +130,21 @@ test('upgrades every file and leaves other content alone', async () => {
   expect(JSON.parse(await text(aircraftFile))).toEqual({ schemaVersion: 2, id, title: 'Example Trainer' })
   expect(await text(`aircraft/${id}/photo.bin`)).toBe('not JSON')
   expect(existsSync(at('.flightbinder/commit'))).toBe(false)
+})
+
+test('upgrades format 1 content, including hardware, and changes only the version', async () => {
+  await createVersionOne()
+  const device = {
+    schemaVersion: 1, id, name: 'Example Stick', dcsDevice: 'Example Stick', controls: [{ id, name: 'Trigger', inputs: [{ id, name: '', combo: { key: 'JOY_BTN1' } }] }],
+    views: [{ id, name: 'Front', width: 300, height: 200, image: `${id}.png`, markers: [{ id, control: id, x: 0.1, y: 0.2, width: 0.1, height: 0.1 }] }],
+  }
+  await mkdir(at(`hardware/${id}/images`), { recursive: true })
+  await writeFile(at(`hardware/${id}/device.json`), formatJson(device))
+  await writeFile(at(`hardware/${id}/images/${id}.png`), 'picture')
+  const before = await snapshot()
+  await openLibrary(root)
+  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 2')]))
+  expect(await snapshot()).toEqual(upgraded)
 })
 
 test.each<[string, LibraryFormat]>([

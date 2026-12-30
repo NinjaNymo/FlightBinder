@@ -1,14 +1,17 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { comboId, formatCombo } from '../../dcs/combos.ts'
+import { clearLabelPositions, moveLabel } from '../../hardware/label-layout.ts'
 import { dcsDeviceId, heldModifiers, inputLabel, parseInputText } from '../../hardware/resolve.ts'
+import { showAll } from '../../hardware/visibility.ts'
 import type { Bindings, Combo as ComboValue } from '../../shared/dcs.ts'
 import type { Control, ControlInput, HardwareDevice, HardwareList, Layout, Marker, View } from '../../shared/hardware.ts'
 import { api, ApiError, messageOf } from '../api.ts'
+import { useSize } from '../hooks.ts'
 import { readImage } from '../lib/files.ts'
 import { cn } from '../lib/utils.ts'
 import { unsaved } from '../navigation.ts'
-import { imageUrl } from './DeviceTile.tsx'
+import { DeviceTile, imageUrl } from './DeviceTile.tsx'
 import { DcsDeviceSelect } from './HardwareDialogs.tsx'
 import { Notice } from './Notice.tsx'
 import { Button } from './ui/button.tsx'
@@ -25,6 +28,7 @@ type Placing = { control: string; input?: string } | { combo: ComboValue }
 type Drag = { kind: 'draw' | 'move' | 'resize'; startX: number; startY: number; marker?: Marker }
 type Area = Pick<Marker, 'x' | 'y' | 'width' | 'height'>
 
+const noHighlights = { main: new Set<string>(), held: new Set<string>() }
 const layoutOf = ({ name, dcsDevice, controls, views }: HardwareDevice): Layout => ({ name, dcsDevice, controls, views })
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value))
 const field = 'h-9 w-full rounded border border-line bg-canvas px-2 text-sm'
@@ -42,6 +46,8 @@ export function HardwareEditor({ device, data, startView, refresh, onClose }: Pr
   const [stale, setStale] = useState(false)
   const [saving, setSaving] = useState(false)
   const [removingView, setRemovingView] = useState(false)
+  const [arranging, setArranging] = useState(false)
+  const preview = useRef<HTMLDivElement>(null)
   const next = useRef(1)
   const drag = useRef<Drag>(undefined)
   const canvas = useRef<HTMLDivElement>(null)
@@ -62,6 +68,8 @@ export function HardwareEditor({ device, data, startView, refresh, onClose }: Pr
 
   const view = draft.views.find(({ id }) => id === viewId) ?? draft.views[0]
   const control = draft.controls.find(({ id }) => id === controlId)
+  const showLabels = arranging && !!view
+  const previewSize = useSize(preview, showLabels)
   const updateView = (id: string, change: (view: View) => View) =>
     setDraft((current) => ({ ...current, views: current.views.map((item) => (item.id === id ? change(item) : item)) }))
   const updateControl = (id: string, change: (control: Control) => Control) =>
@@ -269,6 +277,7 @@ export function HardwareEditor({ device, data, startView, refresh, onClose }: Pr
             <label className="flex items-center gap-2">View name
               <input value={view.name} maxLength={80} onChange={(event) => updateView(view.id, (item) => ({ ...item, name: event.target.value }))} className={cn(field, 'w-40')} />
             </label>
+            <Button variant={arranging ? 'primary' : 'outline'} className="h-8" aria-pressed={arranging} onClick={() => { setArranging(!arranging); setPlacing(undefined) }}>Arrange labels</Button>
             <FileButton label={view.image ? 'Replace picture' : 'Use a picture'} onFile={(file) => void choosePicture(file, view.id)} />
             {removingView ? (
               <span className="flex items-center gap-2 text-warning">
@@ -287,14 +296,30 @@ export function HardwareEditor({ device, data, startView, refresh, onClose }: Pr
 
       <div className="flex min-h-0 flex-1 gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          {view && (
+          {showLabels && (
+            <p role="status" className="flex items-center gap-3 text-sm text-muted">
+              Use the arrows on a label to move it. The others stay on their side.
+              {view.markers.some(({ label }) => label) && <button type="button" className="cursor-pointer text-accent underline" onClick={() => updateView(view.id, clearLabelPositions)}>Place all automatically</button>}
+            </p>
+          )}
+          {view && !arranging && (
             <p role="status" className={cn('text-sm', placing ? 'text-highlight' : 'text-muted')}>
               {placing ? `Click or drag on the picture to mark ${placingLabel}.` : 'Click a button on the picture, or drag around it, to mark a new control.'}
               {placing && <button type="button" className="ml-3 cursor-pointer underline" onClick={() => setPlacing(undefined)}>Cancel marking</button>}
             </p>
           )}
-          <div className="min-h-0 flex-1 overflow-auto rounded border border-line">
-            {view ? (
+          <div ref={preview} className="min-h-0 flex-1 overflow-auto rounded border border-line">
+            {showLabels ? (
+              <div className="w-max p-3">
+                {previewSize && (
+                  <DeviceTile
+                    device={draft} view={view} image={url} data={data} visibility={showAll} highlights={noHighlights} zoom={1}
+                    size={{ width: previewSize.width - 24, height: previewSize.height - 24 }}
+                    onMoveLabel={(shown, id, move) => updateView(view.id, (item) => moveLabel(item, shown, id, move))}
+                  />
+                )}
+              </div>
+            ) : view ? (
               <div className="flex min-h-full items-start justify-center p-2">
                 <div
                   ref={canvas}

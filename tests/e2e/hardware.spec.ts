@@ -219,3 +219,39 @@ test('protects unsaved layouts, refuses stale ones and removes a device after a 
   await expect(page.getByRole('region', { name: 'Newer' })).toBeHidden()
   await expect(page.getByRole('region', { name: 'My pad' })).toBeVisible()
 })
+
+test('labels can be moved to a side and ordered, or placed automatically again', async ({ page, app }, info) => {
+  await openHardware(page, app.url)
+  const device = await send(app.url, '/api/hardware', { name: 'My stick', dcsDevice: stick })
+  const controls = [['Trigger', 'JOY_BTN1'], ['Side button', 'JOY_BTN4'], ['Pitch', 'JOY_Y']].map(([name, key], index) =>
+    ({ id: `new-${index * 2 + 1}`, name, inputs: [{ id: `new-${index * 2 + 2}`, name: '', combo: { key } }] }))
+  const markers = controls.map(({ id }, index) => ({ id: `new-${index + 20}`, control: id, x: 0.6 + index * 0.12, y: 0.1 + index * 0.2, width: 0.05, height: 0.05 }))
+  await send(app.url, `/api/hardware/${device.id}`, {
+    version: device.version, images: [], device: { name: 'My stick', dcsDevice: stick, controls, views: [{ id: 'new-30', name: 'Front', width: 300, height: 200, markers }] },
+  }, 'PUT')
+  await page.reload()
+  const names = (side: string) => page.locator(`[data-side=${side}]`).evaluateAll((items) => items.map((item) => item.getAttribute('data-label')))
+  await expect.poll(() => names('right')).toContain('Pitch')
+  expect(await names('left')).toContain('Trigger')
+
+  await page.getByRole('button', { name: 'Manage devices' }).click()
+  await page.getByRole('button', { name: 'Edit layout of My stick' }).click()
+  await page.getByRole('button', { name: 'Arrange labels' }).click()
+  await page.getByRole('button', { name: 'Move Side button to the left' }).click()
+  await page.getByRole('button', { name: 'Move Pitch to the left' }).click()
+  await expect.poll(() => names('left')).toEqual(['Trigger', 'Side button', 'Pitch'])
+  await page.getByRole('button', { name: 'Move Pitch up' }).click()
+  await page.getByRole('button', { name: 'Move Pitch up' }).click()
+  await expect(page.getByRole('button', { name: 'Move Pitch up' })).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('arrange.png') })
+  await page.getByRole('button', { name: 'Save layout' }).click()
+  await expect(page.getByRole('region', { name: 'My stick' })).toBeVisible()
+  await page.reload()
+  await expect.poll(() => names('left')).toEqual(['Pitch', 'Trigger', 'Side button'])
+
+  await page.getByRole('button', { name: 'Manage devices' }).click()
+  await page.getByRole('button', { name: 'Edit layout of My stick' }).click()
+  await page.getByRole('button', { name: 'Arrange labels' }).click()
+  await page.getByRole('button', { name: 'Place all automatically' }).click()
+  await expect.poll(() => names('right')).toContain('Pitch')
+})

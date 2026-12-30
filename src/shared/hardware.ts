@@ -14,7 +14,17 @@ function layoutSchemas<Id extends z.ZodType<string>>(id: Id) {
   })
   const control = z.strictObject({ id, name: nameSchema, inputs: z.array(input).max(50) })
   /** An area on one view. Position and size are fractions of the view. */
-  const marker = z.strictObject({ id, control: id, input: id.optional(), x: fraction, y: fraction, width: fraction, height: fraction })
+  const marker = z.strictObject({
+    id,
+    control: id,
+    input: id.optional(),
+    x: fraction,
+    y: fraction,
+    width: fraction,
+    height: fraction,
+    /** The pilot's choice for the label. Absent: the app chooses. `order` counts from the top of that side. */
+    label: z.strictObject({ side: z.enum(['left', 'right']), order: z.int().min(0).optional() }).optional(),
+  })
   const view = z.strictObject({
     id,
     name: nameSchema,

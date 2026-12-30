@@ -81,6 +81,14 @@ test('refuses stale, inconsistent and unsafe layouts without changing anything',
   expect(await folder.snapshot()).toEqual(before)
 })
 
+test('keeps a chosen label position', async () => {
+  const saved = await example()
+  const device = structuredClone(strip(saved))
+  device.views[0]!.markers[0]!.label = { side: 'left', order: 2 }
+  const next = await saveHardware(library, saved.id, { version: saved.version, device, images: [] })
+  expect(next.views[0]!.markers.map(({ label }) => label)).toEqual([{ side: 'left', order: 2 }, undefined])
+})
+
 test('replacing a picture removes the old file only after saving', async () => {
   const saved = await example()
   const old = saved.views[0]!.image!

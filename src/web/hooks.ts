@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { messageOf } from './api.ts'
 import { preference } from './navigation.ts'
 
@@ -34,6 +34,19 @@ export function useLoaded<T>(key: string, load: () => Promise<T>) {
 
   const own = state.key === key
   return { data: own ? state.data : undefined, problem: own ? state.problem : undefined, refresh, retry }
+}
+
+/** The inner size of an element, kept up to date. */
+export function useSize(ref: RefObject<HTMLElement | null>, active = true) {
+  const [size, setSize] = useState<{ width: number; height: number }>()
+  useEffect(() => {
+    const element = ref.current
+    if (!active || !element) return
+    const observer = new ResizeObserver(() => setSize({ width: element.clientWidth, height: element.clientHeight }))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [active])
+  return size
 }
 
 /** A JSON preference for this browser. Invalid stored content falls back to the default. */

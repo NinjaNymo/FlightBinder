@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.4.0-m3.1 lets you import DCS control exports, mark your controls on pictures of your own hardware, and look up bindings in both directions. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.4.0-m3.2 lets you import DCS control exports, mark your controls on pictures of your own hardware, and look up bindings in both directions. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.4.0-m3.1` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.4.0-m3.2` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.4.0-m3.1
+  ghcr.io/ninjanymo/flightbinder:v0.4.0-m3.2
 ```
 
 ## Network access
@@ -91,7 +91,8 @@ Open **Hardware** and add your joystick, throttle or macropad. All aircraft shar
 3. Choose an input under **Not marked yet**, then click its button on the picture. Drag instead to set the size of the area.
 4. Give the control a name. For a hat or switch, add one entry for each direction or position.
 5. To show the same control in another view, open that view, select the control and choose **Mark in …**.
-6. Select **Save layout**.
+6. Optionally choose **Arrange labels** to move a label to the other side, or up and down.
+7. Select **Save layout**.
 
 In the Hardware view, select a control to see its actions, or an action to see where it is. The list on the right chooses which labels are shown. Hold Ctrl and turn the mouse wheel to zoom, and drag the background to move around.
 
