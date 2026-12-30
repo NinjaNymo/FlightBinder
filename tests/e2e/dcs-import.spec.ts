@@ -111,3 +111,19 @@ test('switching aircraft never shows the previous bindings', async ({ page, app 
   await expect(page.getByRole('heading', { name: 'No DCS actions yet' })).toBeVisible()
   await expect(page.getByText('Flaps Toggle')).toBeHidden()
 })
+
+test('an import window stays open while the first import is still loading', async ({ page, app }) => {
+  await openActions(page, app.url)
+  await expect(page.getByRole('heading', { name: 'No DCS actions yet' })).toBeVisible()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/bindings', async (route) => {
+    await held
+    await route.continue()
+  })
+  await accept(await review(page, reports()))
+  const dialog = await review(page, [file('s.html', report(stick, { [ids.flaps]: 'JOY_BTN9' }))])
+  release()
+  await expect(page.getByText('6 of 6 actions')).toBeVisible()
+  await expect(dialog.getByRole('checkbox', { name: /These files are for/ })).toBeVisible()
+})

@@ -88,6 +88,7 @@ test('adds a device with two views and marks controls on them', async ({ page, a
   await expect(page.getByRole('button', { name: 'Area for Hat · Up' })).toBeVisible()
 
   await page.getByLabel('Add picture').setInputFiles(picture('back.png', [60, 60, 90]))
+  await expect(page.getByLabel('View name')).toHaveValue('View 2')
   await page.getByLabel('View name').fill('Back')
   await page.getByRole('button', { name: 'Mark in Back' }).click()
   await canvas(page).click({ position: { x: 60, y: 60 } })

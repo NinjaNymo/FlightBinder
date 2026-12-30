@@ -89,7 +89,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 
 | Format | Introduced | Change |
 | --- | --- | --- |
-| 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3 the hardware files, without changing existing ones. |
+| 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files and 0.4.0-m3.1 the hardware files, without changing existing ones. |
 
 ## Version control
 

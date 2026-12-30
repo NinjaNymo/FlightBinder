@@ -48,6 +48,7 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
   }
   if (!data) return <p className="text-muted">Loading…</p>
 
+  // First in both layouts below, so an open window keeps its files when the first import finishes loading.
   const importDialog = dialog === 'import' && (
     <ImportDialog
       aircraft={aircraft}
@@ -60,12 +61,14 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
   )
   if (!data.actions.length) {
     return (
-      <section className="max-w-2xl rounded border border-dashed border-line p-8">
-        <h2 className="font-semibold">No DCS actions yet</h2>
-        <p className="mt-2 text-muted">Import the reports DCS creates with “Make HTML” to see every command and its bindings.</p>
-        <Button className="mt-5" onClick={() => setDialog('import')}>Import DCS files</Button>
+      <>
         {importDialog}
-      </section>
+        <section className="max-w-2xl rounded border border-dashed border-line p-8">
+          <h2 className="font-semibold">No DCS actions yet</h2>
+          <p className="mt-2 text-muted">Import the reports DCS creates with “Make HTML” to see every command and its bindings.</p>
+          <Button className="mt-5" onClick={() => setDialog('import')}>Import DCS files</Button>
+        </section>
+      </>
     )
   }
 
@@ -77,82 +80,84 @@ export function ActionsWorkspace({ aircraft, route, navigate }: { aircraft: Airc
   const control = 'h-9 rounded border border-line bg-panel px-3 text-sm'
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div role="group" aria-label="View" className="flex rounded border border-line p-0.5">
-          {([undefined, 'axes'] as const).map((view) => (
-            <button
-              key={view ?? 'actions'}
-              type="button"
-              aria-pressed={route.view === view}
-              onClick={() => go({ view })}
-              className="h-7.5 cursor-pointer rounded px-3 text-sm text-muted aria-pressed:bg-raised aria-pressed:text-ink"
-            >
-              {view ? 'Axis settings' : 'All actions'}
-            </button>
+    <>
+      {importDialog}
+      <div className="flex h-full min-h-0 flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <div role="group" aria-label="View" className="flex rounded border border-line p-0.5">
+            {([undefined, 'axes'] as const).map((view) => (
+              <button
+                key={view ?? 'actions'}
+                type="button"
+                aria-pressed={route.view === view}
+                onClick={() => go({ view })}
+                className="h-7.5 cursor-pointer rounded px-3 text-sm text-muted aria-pressed:bg-raised aria-pressed:text-ink"
+              >
+                {view ? 'Axis settings' : 'All actions'}
+              </button>
+            ))}
+          </div>
+          {!axes && (
+            <>
+              <input type="search" aria-label="Search actions" placeholder="Search name or alias" value={text} onChange={(event) => setText(event.target.value)} className={cn(control, 'w-48')} />
+              <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className={cn(control, 'w-40')}>
+                <option value="">All categories</option>
+                {data.categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                <option value={UNCATEGORIZED}>Uncategorized</option>
+              </select>
+              <select aria-label="Assignment" value={status} onChange={(event) => setStatus(event.target.value as Status)} className={cn(control, 'w-40')}>
+                <option value="all">Assigned or not</option>
+                <option value="assigned">Assigned</option>
+                <option value="unassigned">Unassigned on imported devices</option>
+              </select>
+            </>
+          )}
+          <div className="ml-auto flex gap-2">
+            <Button variant="outline" onClick={() => setDialog('categories')}>Categories</Button>
+            <Button variant="outline" onClick={() => setDialog('devices')}>Imported files</Button>
+            <Button onClick={() => setDialog('import')}>Import</Button>
+          </div>
+        </div>
+
+        <div role="group" aria-label="Shown devices" className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">Show</span>
+          {data.devices.map((device) => (
+            <label key={device.id} title={device.dcsName} className="flex cursor-pointer items-center gap-2 rounded border border-line px-2 py-1">
+              <input
+                type="checkbox"
+                checked={!hidden.includes(device.dcsName)}
+                onChange={(event) => {
+                  const next = event.target.checked ? hidden.filter((name) => name !== device.dcsName) : [...hidden, device.dcsName]
+                  setHidden(next)
+                }}
+              />
+              {shortDeviceName(device.dcsName)}
+            </label>
           ))}
         </div>
-        {!axes && (
-          <>
-            <input type="search" aria-label="Search actions" placeholder="Search name or alias" value={text} onChange={(event) => setText(event.target.value)} className={cn(control, 'w-48')} />
-            <select aria-label="Category" value={category} onChange={(event) => setCategory(event.target.value)} className={cn(control, 'w-40')}>
-              <option value="">All categories</option>
-              {data.categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-              <option value={UNCATEGORIZED}>Uncategorized</option>
-            </select>
-            <select aria-label="Assignment" value={status} onChange={(event) => setStatus(event.target.value as Status)} className={cn(control, 'w-40')}>
-              <option value="all">Assigned or not</option>
-              <option value="assigned">Assigned</option>
-              <option value="unassigned">Unassigned on imported devices</option>
-            </select>
-          </>
+
+        {attention.length > 0 && (
+          <p className="text-sm text-warning">
+            Needs attention: {attention.map((device) => shortDeviceName(device.dcsName)).join(', ')}.{' '}
+            <button type="button" className="cursor-pointer underline" onClick={() => setDialog('devices')}>See imported files</button>
+          </p>
         )}
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={() => setDialog('categories')}>Categories</Button>
-          <Button variant="outline" onClick={() => setDialog('devices')}>Imported files</Button>
-          <Button onClick={() => setDialog('import')}>Import</Button>
+
+        <div className="flex min-h-0 flex-1 gap-4">
+          {axes ? (
+            <AxisTable data={data} devices={devices} onSelect={(actionId) => go({ actionId })} selected={selected} />
+          ) : (
+            <ActionTable data={data} shown={shown} devices={devices} onSelect={(actionId) => go({ actionId })} selected={selected} />
+          )}
+          {selected && (
+            <ActionDetails key={selected.id} aircraftId={aircraft.id} data={data} action={selected} refresh={refresh} hardware={hardware.data?.devices} onShowHardware={() => navigate({ section: 'hardware', aircraftId: aircraft.id, actionId: selected.id })} onClose={() => go({ actionId: undefined })} />
+          )}
         </div>
+
+        {dialog === 'categories' && <EditCategoriesDialog aircraftId={aircraft.id} data={data} refresh={refresh} onClose={() => setDialog(undefined)} />}
+        {dialog === 'devices' && <ImportedFiles devices={data.devices} onClose={() => setDialog(undefined)} />}
       </div>
-
-      <div role="group" aria-label="Shown devices" className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted">Show</span>
-        {data.devices.map((device) => (
-          <label key={device.id} title={device.dcsName} className="flex cursor-pointer items-center gap-2 rounded border border-line px-2 py-1">
-            <input
-              type="checkbox"
-              checked={!hidden.includes(device.dcsName)}
-              onChange={(event) => {
-                const next = event.target.checked ? hidden.filter((name) => name !== device.dcsName) : [...hidden, device.dcsName]
-                setHidden(next)
-              }}
-            />
-            {shortDeviceName(device.dcsName)}
-          </label>
-        ))}
-      </div>
-
-      {attention.length > 0 && (
-        <p className="text-sm text-warning">
-          Needs attention: {attention.map((device) => shortDeviceName(device.dcsName)).join(', ')}.{' '}
-          <button type="button" className="cursor-pointer underline" onClick={() => setDialog('devices')}>See imported files</button>
-        </p>
-      )}
-
-      <div className="flex min-h-0 flex-1 gap-4">
-        {axes ? (
-          <AxisTable data={data} devices={devices} onSelect={(actionId) => go({ actionId })} selected={selected} />
-        ) : (
-          <ActionTable data={data} shown={shown} devices={devices} onSelect={(actionId) => go({ actionId })} selected={selected} />
-        )}
-        {selected && (
-          <ActionDetails key={selected.id} aircraftId={aircraft.id} data={data} action={selected} refresh={refresh} hardware={hardware.data?.devices} onShowHardware={() => navigate({ section: 'hardware', aircraftId: aircraft.id, actionId: selected.id })} onClose={() => go({ actionId: undefined })} />
-        )}
-      </div>
-
-      {importDialog}
-      {dialog === 'categories' && <EditCategoriesDialog aircraftId={aircraft.id} data={data} refresh={refresh} onClose={() => setDialog(undefined)} />}
-      {dialog === 'devices' && <ImportedFiles devices={data.devices} onClose={() => setDialog(undefined)} />}
-    </div>
+    </>
   )
 }
 

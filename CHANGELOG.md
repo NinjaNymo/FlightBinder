@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0-m3 (test version)
+## 0.4.0-m3.1 (test version)
 
 - Add your own devices with one or more pictures each, such as front and back.
 - Mark controls on the pictures, with a name and an input for each direction or position.
@@ -8,7 +8,9 @@
 - Choose which action labels are shown, by category or one at a time.
 - Create, rename, recolour, reorder and delete categories, and choose the categories of an action.
 
-Upgrade: change the image version. Existing content is kept. Do not go back to 0.3.0-m2 after adding hardware except for testing; it ignores the `hardware` folder.
+- Fixed: an import window opened right after the first import could lose its chosen files.
+
+Version 0.4.0-m3 was never published. Upgrade: change the image version. Existing content is kept. Do not go back to 0.3.0-m2 after adding hardware except for testing; it ignores the `hardware` folder.
 
 ## 0.3.0-m2 (test version)
 
