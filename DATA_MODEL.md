@@ -4,7 +4,14 @@ All content is stored in the folder mapped to `/data`.
 
 ```text
 library.json                  marks the folder and its format
-aircraft/<id>/aircraft.json   one aircraft
+aircraft/<id>/
+  aircraft.json               name of the aircraft
+  catalogue.json              commands and axes reported by DCS
+  categories.json             editable groups and their members
+  actions.json                personal aliases and descriptions
+  devices/<id>.json           assignments and changes on one DCS device
+  devices/<id>.report.html    newest report, exactly as supplied
+  devices/<id>.diff.lua       newest profile, exactly as supplied
 .flightbinder/                temporary work, never content
 ```
 
@@ -34,7 +41,20 @@ aircraft/<id>/aircraft.json   one aircraft
 | `id` | UUID created by the server, never changed, equal to the folder name |
 | `name` | 1 to 80 characters. The app refuses names that differ only in capitals. |
 
-The schemas are defined in `src/shared/aircraft.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
+The other files appear with the first import.
+
+| File | Content |
+| --- | --- |
+| `catalogue.json` | `actions` with the DCS `id`, exact `name`, `kind` and `dcsCategories`. `missing` marks commands absent from the newest reports. `profileOnly` marks commands known only from a Lua profile. |
+| `categories.json` | `categories` with `id`, `name`, `color` and the original `dcsName`, and `memberships` by action |
+| `actions.json` | Only actions with an `alias` or `description` |
+| `devices/<id>.json` | `dcsName`, which identifies the device, a `report` with its assignments, and a `profile` with additions, changes, removals and `unsupported` parts |
+
+An assignment has a `key`, optional `modifiers` and an optional `filter` with the axis settings as DCS wrote them. A missing `filter` means DCS did not specify one. Lists are sorted by DCS identifier.
+
+The bindings shown in the app are combined from these files on every request. Imports never change `actions.json`. They change `categories.json` only to add new commands and accepted new groups.
+
+The schemas are defined in `src/shared/aircraft.ts` and `src/shared/dcs.ts`. JSON is indented by two spaces, keeps a fixed field order and ends with a newline.
 
 Folders under `aircraft` that are not named with a UUID are ignored. A damaged aircraft file is reported in the app and left unchanged.
 
@@ -54,7 +74,7 @@ On startup, a library with an older `schemaVersion` is upgraded one format at a 
 
 | Format | Introduced | Change |
 | --- | --- | --- |
-| 1 | 0.2.0-m1 | First format |
+| 1 | 0.2.0-m1 | First format. 0.3.0-m2 added the DCS files without changing existing ones. |
 
 ## Version control
 

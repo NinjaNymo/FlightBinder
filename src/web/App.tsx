@@ -4,6 +4,7 @@ import type { Aircraft, AircraftList } from '../shared/aircraft.ts'
 import type { Status } from '../shared/status.ts'
 import { api, messageOf } from './api.ts'
 import { AddAircraftDialog, ManageAircraftDialog, RemoveAircraftDialog, RenameAircraftDialog } from './components/AircraftDialogs.tsx'
+import { ActionsWorkspace } from './components/ActionsWorkspace.tsx'
 import { Notice } from './components/Notice.tsx'
 import { sectionTitles, Sidebar } from './components/Sidebar.tsx'
 import { Button } from './components/ui/button.tsx'
@@ -126,7 +127,7 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
             {sectionTitles[section]}
           </h1>
         </header>
-        <main className="flex-1 space-y-6 overflow-y-auto p-6">
+        <main className="min-h-0 flex-1 space-y-6 overflow-y-auto p-6">
           {library.problems.length > 0 && (
             <Notice title="Some aircraft could not be read">
               <p>Their files are unchanged. Correct them or restore them from your own copy, then reload.</p>
@@ -137,7 +138,10 @@ function Shell({ status, library, refresh }: { status: Status; library: Aircraft
               </ul>
             </Notice>
           )}
-          {active || section === 'settings' ? (
+          {active && section === 'actions' ? (
+            // The key discards everything about the previous aircraft.
+            <ActionsWorkspace key={active.id} aircraft={active} route={route} navigate={navigate} />
+          ) : section === 'settings' || (active && section !== 'actions') ? (
             <Workspace section={section} status={status} />
           ) : library.aircraft.length > 0 ? (
             <section className="max-w-2xl">

@@ -11,6 +11,10 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/server/storage/check.ts` | Startup check of the content folder |
 | `src/server/storage/files.ts` | Interruption-safe file writes and recovery |
 | `src/server/storage/library.ts` | Opening, format versions, upgrades and one-at-a-time changes |
+| `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
+| `src/server/dcs-import.ts` | Import preview and acceptance |
+| `src/server/bindings.ts` | Resolves current bindings and saves personal action details |
+| `src/server/dcs-store.ts` | Reads the stored DCS data |
 | `src/server/aircraft.ts` | Aircraft records and stale-edit detection |
 | `src/server/request-guard.ts` | Approved addresses and same-origin writes |
 | `src/server/app.ts` | HTTP routes, security headers and web files |
@@ -19,7 +23,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `tests` | Unit and browser tests with generated data |
 | `scripts` | Check commands |
 
-Later milestones add DCS file handling (M2), hardware (M3) and procedures (M4) as separate modules. The procedure format will have one definition in `src/shared`.
+Later milestones add hardware (M3) and procedures (M4) as separate modules. The procedure format will have one definition in `src/shared`.
 
 ## Startup
 
@@ -31,6 +35,10 @@ Later milestones add DCS file handling (M2), hardware (M3) and procedures (M4) a
 ## Requests
 
 Every request must use an address from `FLIGHTBINDER_ALLOWED_HOSTS`, `localhost` or `127.0.0.1`. Writes also need an `Origin` equal to that address over HTTP and the header `X-FlightBinder-Request: 1`. No cross-origin access is granted.
+
+## Import
+
+A preview analyses the chosen files and stores nothing. Accepting sends the same files again with the chosen pairings. The server repeats the whole analysis, refuses mismatches, and refuses if the stored content changed since the preview. All files are then saved as one change. If that change is interrupted, content stays unavailable until a restart completes it.
 
 ## Views and tabs
 
@@ -52,4 +60,7 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | Record versions are hashes of the saved file | Files stay free of counters, and edits made outside the app are detected too. |
 | The library is read from disk for each request | The files remain the only source of truth. An index can be added if size requires it. |
 | Several files change through a journal | Either all or none of the change survives an interruption, without copying large media. |
+| DCS reports are read with a strict pattern, not an HTML parser | DCS does not escape names, so an HTML parser could alter them. A changed format is refused instead of misread. |
+| Lua profiles are read by a small data parser | No Lua code can run and no Lua dependency is needed. |
+| Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for small text files. |
 | Images are built for `amd64` only | This is the Unraid platform. ARM hosts are not supported yet. |

@@ -2,8 +2,11 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { aircraftFileSchema, libraryFileSchema, SCHEMA_VERSION } from '../../shared/aircraft.ts'
+import { catalogueFileSchema, categoriesFileSchema, deviceFileSchema, personalActionsFileSchema } from '../../shared/dcs.ts'
 import { z } from '../../shared/zod.ts'
-import { formatJson, recoverChanges, removeTemporaryFiles, writeFileSafely, writeFilesTogether } from './files.ts'
+import {
+  formatJson, hasUnfinishedChanges, recoverChanges, removeTemporaryFiles, writeFileSafely, writeFilesTogether, type FileChange,
+} from './files.ts'
 
 /** Relative paths with forward slashes, mapped to parsed JSON. */
 export type LibraryFiles = Map<string, Record<string, unknown>>
@@ -18,12 +21,22 @@ export type LibraryFormat = {
   validate: (file: string, content: unknown) => void
 }
 
+/** Every JSON file inside an aircraft folder and its schema. */
+const aircraftFormats: [RegExp, z.ZodType][] = [
+  [/^aircraft\.json$/, aircraftFileSchema],
+  [/^catalogue\.json$/, catalogueFileSchema],
+  [/^categories\.json$/, categoriesFileSchema],
+  [/^actions\.json$/, personalActionsFileSchema],
+  [/^devices\/[^/]+\.json$/, deviceFileSchema],
+]
+
 export const currentFormat: LibraryFormat = {
   version: SCHEMA_VERSION,
   migrations: [],
   validate: (file, content) => {
-    if (file === 'library.json') libraryFileSchema.parse(content)
-    else if (/^aircraft\/[^/]+\/aircraft\.json$/.test(file)) aircraftFileSchema.parse(content)
+    if (file === 'library.json') return void libraryFileSchema.parse(content)
+    const relative = file.replace(/^aircraft\/[^/]+\//, '')
+    aircraftFormats.find(([pattern]) => pattern.test(relative))?.[1].parse(content)
   },
 }
 
@@ -41,6 +54,16 @@ export class Library {
 
   file(...parts: string[]) {
     return path.join(this.root, ...parts)
+  }
+
+  /** True if an import stopped halfway. Content stays unavailable until a restart finishes it. */
+  get needsRestart() {
+    return hasUnfinishedChanges(this.root)
+  }
+
+  /** Replaces several files as one change. Call it inside `change`. */
+  commit(changes: FileChange[]) {
+    return writeFilesTogether(this.root, changes)
   }
 
   change<T>(work: () => Promise<T>): Promise<T> {
@@ -73,7 +96,7 @@ export async function openLibrary(root: string, format = currentFormat): Promise
   if (schemaVersion < format.version) await upgrade(root, schemaVersion, format)
 
   await removeTemporaryFiles(root)
-  for (const id of await aircraftFolders(root)) await removeTemporaryFiles(path.join(root, 'aircraft', id))
+  for (const id of await aircraftFolders(root)) await removeTemporaryFiles(path.join(root, 'aircraft', id), { recursive: true })
   return new Library(root)
 }
 

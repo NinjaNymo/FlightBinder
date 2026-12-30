@@ -7,12 +7,12 @@ import path from 'node:path'
 const WORK_DIR = '.flightbinder'
 const TEMPORARY = /^\..+\.[0-9a-f-]{36}\.tmp$/
 
-export type FileChange = { path: string; content: string }
+export type FileChange = { path: string; content: string | Uint8Array }
 
 /** One format for all stored JSON, so an edit gives a focused Git diff. */
 export const formatJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
-async function writeFlushed(file: string, content: string) {
+async function writeFlushed(file: string, content: string | Uint8Array) {
   const handle = await open(file, 'wx')
   try {
     await handle.writeFile(content)
@@ -59,9 +59,17 @@ const journalFile = (root: string) => path.join(commitDir(root), 'journal.json')
  * `recoverChanges` finishes the work even if the process stops.
  */
 export async function writeFilesTogether(root: string, changes: FileChange[]) {
-  await stageChanges(root, changes)
+  try {
+    await stageChanges(root, changes)
+  } catch (error) {
+    if (!hasUnfinishedChanges(root)) await rm(commitDir(root), { recursive: true, force: true }).catch(() => {})
+    throw error
+  }
   await applyStagedChanges(root)
 }
+
+/** True if a committed set of changes could not be completed. */
+export const hasUnfinishedChanges = (root: string) => existsSync(journalFile(root))
 
 export async function stageChanges(root: string, changes: FileChange[]) {
   for (const change of changes) resolveInside(root, change.path)
@@ -112,9 +120,9 @@ export async function recoverChanges(root: string) {
 }
 
 /** Run at startup: removes temporary files left by interrupted saves, and nothing else. */
-export async function removeTemporaryFiles(dir: string) {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    if (entry.isFile() && TEMPORARY.test(entry.name)) await rm(path.join(dir, entry.name))
+export async function removeTemporaryFiles(dir: string, options = { recursive: false }) {
+  for (const entry of await readdir(dir, { withFileTypes: true, ...options })) {
+    if (entry.isFile() && TEMPORARY.test(entry.name)) await rm(path.join(entry.parentPath, entry.name))
   }
 }
 

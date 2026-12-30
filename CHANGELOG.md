@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0-m2 (test version)
+
+- Import DCS "Make HTML" reports and `.diff.lua` profiles, with a review before anything is saved.
+- Search and filter every command, assigned or not, with its bindings on each device.
+- See axis settings, removed defaults, incomplete devices and disagreements between files.
+- Give actions your own alias and description.
+- Hide devices you do not use. This is remembered per browser.
+
+Editing categories follows in M3. Changing bindings and exporting profiles follow in M7.
+
+Upgrade: change the image version. Existing content is kept.
+
 ## 0.2.0-m1.1 (test version)
 
 - Remove an aircraft and everything stored with it, after a clear warning.

@@ -1,22 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { aircraftFileSchema, SCHEMA_VERSION, type Aircraft, type AircraftList } from '../shared/aircraft.ts'
+import { RequestProblem } from './problem.ts'
 import { formatJson, removeFolderSafely, writeFileSafely } from './storage/files.ts'
 import { aircraftFolders, explain, type Library } from './storage/library.ts'
-
-/** An expected refusal, with a message for the pilot. */
-export class RequestProblem extends Error {
-  readonly status: number
-  readonly code: string
-  readonly current?: Aircraft
-
-  constructor(status: number, code: string, message: string, current?: Aircraft) {
-    super(message)
-    this.status = status
-    this.code = code
-    this.current = current
-  }
-}
 
 const fileOf = (library: Library, id: string) => library.file('aircraft', id, 'aircraft.json')
 /** Based on content, so edits made outside the app also count as newer. */

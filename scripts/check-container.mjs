@@ -5,6 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { keyboardReport, upload } from '../tests/support/dcs-samples.ts'
 
 const image = process.argv[2] ?? 'flightbinder:check'
 const id = `flightbinder-check-${process.pid}`
@@ -48,7 +49,7 @@ function api(name, url, body) {
     headers: { origin: 'http://127.0.0.1:8765', 'content-type': 'application/json', 'x-flightbinder-request': '1' },
     body: JSON.stringify(body),
   }
-  const code = `fetch('http://127.0.0.1:8765${url}', ${JSON.stringify(options ?? {})}).then(r => r.text()).then(console.log)`
+  const code = `fetch('http://127.0.0.1:8765${url}', ${JSON.stringify(options ?? {})}).then(r => r.text()).then(text => console.log(text || 'null'))`
   return JSON.parse(docker('exec', name, 'node', '-e', code))
 }
 
@@ -86,6 +87,11 @@ try {
 
   const saved = api(offline, '/api/aircraft', { name: 'Example Trainer' })
   assert.equal(saved.name, 'Example Trainer')
+  const uploads = upload({ 'keyboard.html': keyboardReport() })
+  const { basis } = api(offline, `/api/aircraft/${saved.id}/import-preview`, { files: uploads })
+  api(offline, `/api/aircraft/${saved.id}/import`, { files: uploads, basis, pairings: [], newCategories: [] })
+  const imported = api(offline, `/api/aircraft/${saved.id}/bindings`)
+  assert.equal(imported.actions.length, 6)
   docker('stop', offline)
   assert.equal(docker('inspect', '--format', '{{.State.ExitCode}}', offline), '0', 'the container did not stop cleanly')
   docker('rm', offline)
@@ -93,11 +99,12 @@ try {
   const replacement = start('replacement', '--network', id, '--volume', `${data}:/data`)
   await waitFor(replacement, 'healthy')
   assert.deepEqual(api(replacement, '/api/aircraft'), { aircraft: [saved], problems: [] })
+  assert.deepEqual(api(replacement, `/api/aircraft/${saved.id}/bindings`), imported)
   assert.deepEqual(readdirSync(data).sort(), ['aircraft', 'library.json'])
   console.log('PASS  keeps content when the container is replaced')
 
   const files = docker('run', '--rm', '--entrypoint', 'find', image, '/app', '-path', '/app/node_modules', '-prune', '-o', '-type', 'f', '-print').split('\n')
-  const unexpected = files.filter((file) => !/^\/app\/(package(-lock)?\.json|src\/(server|shared)\/|dist\/web\/)/.test(file))
+  const unexpected = files.filter((file) => !/^\/app\/(package(-lock)?\.json|src\/(dcs|server|shared)\/|dist\/web\/)/.test(file))
   assert.deepEqual(unexpected, [], 'unexpected files in the image')
   console.log('PASS  contains only application files')
 } finally {

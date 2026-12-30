@@ -85,6 +85,12 @@ test('finishes a removal that was interrupted', async () => {
   expect(await readdir(root)).toEqual([])
 })
 
+test('stores binary content unchanged', async () => {
+  const content = new Uint8Array([0, 255, 13, 10])
+  await writeFilesTogether(root, [{ path: 'photo.bin', content }])
+  expect(new Uint8Array(await readFile(at('photo.bin')))).toEqual(content)
+})
+
 test('refuses to write outside the content folder', async () => {
   await expect(writeFilesTogether(root, [{ path: '../outside.json', content: 'x' }])).rejects.toThrow('outside')
   expect(existsSync(at('../outside.json'))).toBe(false)

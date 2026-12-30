@@ -9,6 +9,7 @@ These instructions apply to everyone changing FlightBinder, with or without an A
 - Stage files by name and review `git diff --cached` before committing.
 - Runtime content belongs only in the configured data folder. Never fall back to another location.
 - The app works offline: no external fonts, scripts, telemetry, update checks or hosted services.
+- Never drop or guess DCS data silently. Refuse a file that cannot be read completely, and list anything kept but not understood.
 - The app never reads or writes DCS folders. Pilots supply and download files themselves.
 - No accounts, built-in backups, Git synchronization or in-app updater.
 - Reads never change data. Every write must pass the request guard.
@@ -50,4 +51,4 @@ Update these with the change they describe.
 | `CHANGELOG.md` | User-visible changes and upgrade notes |
 | `ROADMAP.md` | Milestones and open decisions |
 | `DATA_MODEL.md` | Stored formats and migrations |
-| `DCS_INTEGRATION.md` | DCS file formats, from M2 |
+| `DCS_INTEGRATION.md` | DCS file formats, assumptions and limits |

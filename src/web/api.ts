@@ -1,4 +1,5 @@
 import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } from '../shared/aircraft.ts'
+import { bindingsSchema, importPreviewSchema, type Action, type ImportRequest } from '../shared/dcs.ts'
 import { statusSchema } from '../shared/status.ts'
 
 export class ApiError extends Error {
@@ -38,6 +39,12 @@ export const api = {
   renameAircraft: async ({ id, version }: Aircraft, name: string) =>
     aircraftSchema.parse(await request(`/api/aircraft/${id}`, 'PUT', { name, version })),
   removeAircraft: ({ id, version }: Aircraft) => request(`/api/aircraft/${id}`, 'DELETE', { version }),
+  bindings: async (aircraft: string) => bindingsSchema.parse(await request(`/api/aircraft/${aircraft}/bindings`)),
+  saveActionDetails: (aircraft: string, action: Pick<Action, 'id' | 'version'>, alias: string, description: string) =>
+    request(`/api/aircraft/${aircraft}/action-details`, 'PUT', { action: action.id, version: action.version, alias, description }),
+  previewImport: async (aircraft: string, files: ImportRequest['files']) =>
+    importPreviewSchema.parse(await request(`/api/aircraft/${aircraft}/import-preview`, 'POST', { files })),
+  acceptImport: (aircraft: string, content: ImportRequest) => request(`/api/aircraft/${aircraft}/import`, 'POST', content),
 }
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')

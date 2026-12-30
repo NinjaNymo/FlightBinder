@@ -1,11 +1,12 @@
 import { X } from 'lucide-react'
 import { Dialog as Primitive } from 'radix-ui'
 import type { ComponentProps, ReactNode } from 'react'
+import { cn } from '../../lib/utils.ts'
 
-type Props = { title: string; description?: string; onClose: () => void; children: ReactNode }
+type Props = { title: string; description?: string; onClose: () => void; wide?: boolean; children: ReactNode }
 
 /** Mount it to open it. Focus returns to the previous control when it closes. */
-export function Dialog({ title, description, onClose, children }: Props) {
+export function Dialog({ title, description, onClose, wide, children }: Props) {
   // Without a description, Radix needs to be told that this is intentional.
   const extra: ComponentProps<typeof Primitive.Content> = description ? {} : { 'aria-describedby': undefined }
   return (
@@ -14,7 +15,7 @@ export function Dialog({ title, description, onClose, children }: Props) {
         <Primitive.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Primitive.Content
           {...extra}
-          className="fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-panel p-6"
+          className={cn('fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-panel p-6', wide ? 'max-w-3xl' : 'max-w-md')}
         >
           <Primitive.Title className="pr-8 text-lg font-semibold">{title}</Primitive.Title>
           {description && <Primitive.Description className="mt-1 text-sm text-muted">{description}</Primitive.Description>}

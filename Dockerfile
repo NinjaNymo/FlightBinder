@@ -11,6 +11,7 @@ WORKDIR /app
 ENV NODE_ENV=production FLIGHTBINDER_PORT=8765 FLIGHTBINDER_DATA_DIR=/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
+COPY src/dcs ./src/dcs
 COPY src/server ./src/server
 COPY src/shared ./src/shared
 COPY --from=build /app/dist ./dist
