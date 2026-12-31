@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 
 export const sections = ['procedures', 'actions', 'hardware', 'cockpit', 'settings'] as const
 export type Section = (typeof sections)[number]
-export type Route = { section: Section; aircraftId?: string; view?: 'axes'; actionId?: string; controlId?: string; editId?: string; procedureId?: string; stepId?: string; entryId?: string }
+export type Route = { section: Section; aircraftId?: string; view?: (typeof views)[number]; actionId?: string; controlId?: string; editId?: string; procedureId?: string; stepId?: string; entryId?: string; cockpitViewId?: string }
+const views = ['axes', 'virtual', 'list'] as const
 
 /** The address holds each tab's view, so a reloaded or discarded tab returns to it. */
 export function parseRoute(hash: string): Route | undefined {
@@ -12,18 +13,19 @@ export function parseRoute(hash: string): Route | undefined {
   return {
     section: section as Section,
     aircraftId: values.get('aircraft') ?? undefined,
-    view: values.get('view') === 'axes' ? 'axes' : undefined,
+    view: views.find((view) => view === values.get('view')),
     actionId: values.get('action') ?? undefined,
     controlId: values.get('control') ?? undefined,
     editId: values.get('edit') ?? undefined,
     procedureId: values.get('procedure') ?? undefined,
     stepId: values.get('step') ?? undefined,
     entryId: values.get('entry') ?? undefined,
+    cockpitViewId: values.get('picture') ?? undefined,
   }
 }
 
-export function formatRoute({ section, aircraftId, view, actionId, controlId, editId, procedureId, stepId, entryId }: Route) {
-  const values = { aircraft: aircraftId, view, action: actionId, control: controlId, edit: editId, procedure: procedureId, step: stepId, entry: entryId }
+export function formatRoute({ section, aircraftId, view, actionId, controlId, editId, procedureId, stepId, entryId, cockpitViewId }: Route) {
+  const values = { aircraft: aircraftId, view, action: actionId, control: controlId, edit: editId, procedure: procedureId, step: stepId, entry: entryId, picture: cockpitViewId }
   const query = new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1]))
   return `#/${section}${query.size ? `?${query}` : ''}`
 }

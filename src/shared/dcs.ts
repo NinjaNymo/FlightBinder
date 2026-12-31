@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION } from './aircraft.ts'
+import { blockSchema, type Block } from './text.ts'
 import { z } from './zod.ts'
 
 const schemaVersion = z.literal(SCHEMA_VERSION)
@@ -46,7 +47,7 @@ export const categoriesFileSchema = z.strictObject({
 /** `aircraft/<id>/actions.json`: the pilot's own names and descriptions. */
 export const personalActionsFileSchema = z.strictObject({
   schemaVersion,
-  actions: z.array(z.strictObject({ id: z.string(), alias: z.string().optional(), description: z.string().optional() })),
+  actions: z.array(z.strictObject({ id: z.string(), alias: z.string().optional(), description: z.array(blockSchema).optional() })),
 })
 
 const importedAt = z.iso.datetime()
@@ -115,7 +116,8 @@ export const bindingsSchema = z.object({
       dcsCategories: z.array(z.string()),
       categories: z.array(z.uuid()),
       alias: z.string(),
-      description: z.string(),
+      /** Text that can mention cockpit entries. Empty if there is none. */
+      description: z.array(blockSchema),
       /** Identifies the saved alias and description, to detect stale edits. */
       version: z.string(),
       bindings: z.array(bindingSchema),
@@ -128,10 +130,17 @@ export type Action = Bindings['actions'][number]
 export type Binding = Action['bindings'][number]
 export type Device = Bindings['devices'][number]
 
+/** The typed characters. Mentions do not count. */
+const lengthOf = (blocks: Block[]) => blocks
+  .flatMap((block) => ('paragraph' in block ? [block.paragraph] : block.items)).flat()
+  .reduce((total, item) => total + ('text' in item ? item.text.length : 0), 0)
+
 export const personalDetailsSchema = z.strictObject({
   version: z.string(),
   alias: z.string().trim().max(80, 'Use 80 characters or fewer for the alias.'),
-  description: z.string().trim().max(5000, 'Use 5,000 characters or fewer for the description.'),
+  // An older description could consist of line breaks only, so there may be as many lines as characters.
+  description: z.array(blockSchema).max(5001, 'Use fewer lines for the description.')
+    .refine((blocks) => lengthOf(blocks) <= 5000, 'Use 5,000 characters or fewer for the description.'),
 })
 
 export const categoriesSaveSchema = z.strictObject({

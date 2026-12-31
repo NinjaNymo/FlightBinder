@@ -2,9 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readdir, readFile, rm } from 'node:fs/promises'
 import { SCHEMA_VERSION } from '../shared/aircraft.ts'
+import { cockpitViewsFileSchema, type CockpitViews, type SaveCockpitViews } from '../shared/cockpit-views.ts'
 import {
   actionImagesFileSchema, cockpitFileSchema, procedureFileSchema,
-  type Content, type Picture, type Procedure, type SaveAction, type saveCockpitSchema, type saveProcedureSchema, type Upload,
+  type CockpitEntry, type Content, type Picture, type Procedure, type SaveAction, type saveCockpitSchema, type saveProcedureSchema, type Upload,
 } from '../shared/procedures.ts'
 import { z } from '../shared/zod.ts'
 import { personalDetailsChange } from './bindings.ts'
@@ -50,6 +51,13 @@ async function readActionImages(library: Library, aircraft: string) {
   return existsSync(file) ? actionImagesFileSchema.parse(JSON.parse(await readFile(file, 'utf8'))).actions : []
 }
 
+async function readCockpitViews(library: Library, aircraft: string): Promise<CockpitViews> {
+  const file = library.file('aircraft', aircraft, 'cockpit-views.json')
+  if (!existsSync(file)) return { version: versionOf(''), views: [] }
+  const text = await readFile(file, 'utf8')
+  return { version: versionOf(text), views: cockpitViewsFileSchema.parse(JSON.parse(text)).views }
+}
+
 async function load(library: Library, aircraft: string): Promise<Content> {
   const content: Content = { procedures: [], cockpit: [], actionImages: [], problems: [] }
   const attempt = async (file: string, work: () => Promise<void>) => {
@@ -61,6 +69,7 @@ async function load(library: Library, aircraft: string): Promise<Content> {
   for (const id of await itemIds(library, aircraft, 'cockpit')) {
     await attempt(`aircraft/${aircraft}/cockpit/${id}.json`, async () => void content.cockpit.push(await readItem(library, aircraft, 'cockpit', id)))
   }
+  await attempt(`aircraft/${aircraft}/cockpit-views.json`, async () => void (content.cockpitViews = await readCockpitViews(library, aircraft)))
   await attempt(`aircraft/${aircraft}/action-images.json`, async () => void (content.actionImages = await readActionImages(library, aircraft)))
   content.procedures.sort(byName)
   content.cockpit.sort(byName)
@@ -88,7 +97,9 @@ function complete<T>(value: T, uploads: ReturnType<typeof readUploads>, allowed:
     if (typeof item !== 'object' || item === null) return item
     // A mention points to an existing item and is stored as it is.
     if ('reference' in item) return item
-    const result = Object.fromEntries(Object.entries(item).map(([key, child]) => [key, key === 'id' ? idFor(String(child)) : walk(child)]))
+    // Besides an `id`, the `image` of a default picture can name a part that is new in the same save.
+    const isId = (key: string, child: unknown): child is string => (key === 'id' || key === 'image') && typeof child === 'string'
+    const result = Object.fromEntries(Object.entries(item).map(([key, child]) => [key, isId(key, child) ? idFor(child) : walk(child)]))
     if (!isPicture.has(item)) return result
     const picture = item as Picture
     const file = uploads.get(picture.id)?.file ?? picture.file
@@ -107,8 +118,19 @@ function requireUniqueIds(items: { id: string }[]) {
   if (new Set(items.map(({ id }) => id)).size !== items.length) throw new RequestProblem(422, 'invalid', 'Two parts share an identifier.')
 }
 
-const picturesOf = (item: { images: Picture[] } | Pick<Procedure, 'sections'>) =>
-  'images' in item ? item.images : item.sections.flatMap(({ steps }) => steps.flatMap(({ images }) => images))
+/** A default picture must be one of the item's own. A region is only looked up when shown, because views change separately. */
+function requireOwnPictures({ images, states, picture }: Pick<CockpitEntry, 'images' | 'states' | 'picture'>) {
+  const check = (choice: CockpitEntry['picture'], available: Picture[]) => {
+    if (choice && 'image' in choice && !available.some(({ id }) => id === choice.image)) {
+      throw new RequestProblem(422, 'invalid', 'The picture chosen as the default is not part of this entry.')
+    }
+  }
+  check(picture, [...images, ...states.flatMap((state) => state.images)])
+  for (const state of states) check(state.picture, [...state.images, ...images])
+}
+
+const picturesOf = (item: Pick<CockpitEntry, 'images'> & Partial<Pick<CockpitEntry, 'states'>> | Pick<Procedure, 'sections'>) =>
+  'images' in item ? [...item.images, ...(item.states ?? []).flatMap(({ images }) => images)] : item.sections.flatMap(({ steps }) => steps.flatMap(({ images }) => images))
 const filesOf = (pictures: Picture[]) => new Set(pictures.flatMap(({ file }) => file ?? []))
 
 async function saveItem<C extends Collection>(
@@ -135,6 +157,10 @@ async function saveItem<C extends Collection>(
   const own = id ?? randomUUID()
   const content = schema.parse({ schemaVersion: SCHEMA_VERSION, id: own, ...completed })
   if ('sections' in content) requireUniqueIds(content.sections.flatMap((section) => [section, ...section.steps]))
+  else {
+    requireUniqueIds(content.states)
+    requireOwnPictures(content)
+  }
   requireUniqueIds(picturesOf(content) as { id: string }[])
 
   const changes: FileChange[] = [...images.values()].filter(({ file }) => files.has(file)).map(({ file, bytes }) => ({ path: `aircraft/${aircraft}/images/${file}`, content: bytes }))
@@ -148,6 +174,58 @@ export const saveProcedure = (library: Library, aircraft: string, id: string | u
   library.change(() => saveItem(library, aircraft, 'procedures', id, input.version, input.procedure, input.uploads))
 export const saveCockpit = (library: Library, aircraft: string, id: string | undefined, input: z.infer<typeof saveCockpitSchema>) =>
   library.change(() => saveItem(library, aircraft, 'cockpit', id, input.version, input.entry, input.uploads))
+
+/** Saves all views of the virtual cockpit as one change. Regions keep their link even if the entry was deleted meanwhile. */
+export function saveCockpitViews(library: Library, aircraft: string, input: SaveCockpitViews): Promise<CockpitViews> {
+  return library.change(async () => {
+    await requireAircraft(library, aircraft)
+    const current = await readCockpitViews(library, aircraft).catch((error) => {
+      throw new RequestProblem(500, 'damaged', `cockpit-views.json could not be read: ${explain(error)}. The file is unchanged.`)
+    })
+    if (current.version !== input.version) throw new RequestProblem(409, 'stale', 'The virtual cockpit was changed somewhere else.')
+    const names = input.views.map(({ name }) => name.toLowerCase())
+    const repeated = input.views.find(({ name }, index) => names.indexOf(name.toLowerCase()) !== index)
+    if (repeated) throw new RequestProblem(422, 'name-taken', `Two views are named “${repeated.name}”.`)
+
+    const before = new Set(current.views.map(({ image }) => image))
+    const uploads = readUploads(input.uploads)
+    const fileOf = (view: SaveCockpitViews['views'][number]) => {
+      const file = uploads.get(view.image)?.file ?? view.image
+      if (!uploads.has(view.image) && !before.has(file)) throw new RequestProblem(422, 'missing-image', `The picture of “${view.name}” is missing. Choose it again.`)
+      return file
+    }
+    const placed = input.views.map((view) => ({ ...view, image: fileOf(view) }))
+
+    // The same picture in several views is stored once.
+    const known = new Map<string, string>()
+    if (uploads.size) {
+      for (const file of before) {
+        const bytes = await readFile(library.file('aircraft', aircraft, 'images', file)).catch(() => undefined)
+        if (bytes) known.set(createHash('sha256').update(bytes).digest('hex'), file)
+      }
+    }
+    const added = new Map<string, Buffer>()
+    const same = new Map<string, string>()
+    for (const { file, bytes } of uploads.values()) {
+      const hash = createHash('sha256').update(bytes).digest('hex')
+      const existing = known.get(hash)
+      if (existing) same.set(file, existing)
+      else {
+        known.set(hash, file)
+        added.set(file, bytes)
+      }
+    }
+    const views = complete(placed.map((view) => ({ ...view, image: same.get(view.image) ?? view.image })), uploads, before, new Set(), [])
+    requireUniqueIds(views.flatMap((view) => [view, ...view.regions]))
+
+    const used = new Set(views.map(({ image }) => image))
+    const changes: FileChange[] = [...added].filter(([file]) => used.has(file)).map(([file, bytes]) => ({ path: `aircraft/${aircraft}/images/${file}`, content: bytes }))
+    changes.push({ path: `aircraft/${aircraft}/cockpit-views.json`, content: formatJson(cockpitViewsFileSchema.parse({ schemaVersion: SCHEMA_VERSION, views })) })
+    await library.commit(changes)
+    await removeImages(library, ['aircraft', aircraft], [...before].filter((file) => !used.has(file)))
+    return readCockpitViews(library, aircraft)
+  })
+}
 
 /** Removes an item and its pictures. Mentions of it stay, and show their last known name. */
 export function removeItem(library: Library, aircraft: string, collection: Collection, id: string, version: string): Promise<void> {

@@ -114,7 +114,7 @@ const versionTwo = (migrate: LibraryFormat['migrations'][number]['migrate']): Li
 test('creates an empty library once', async () => {
   await openLibrary(root)
   const first = await snapshot()
-  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 3\n}\n' })
+  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 5\n}\n' })
   await openLibrary(root)
   expect(await snapshot()).toEqual(first)
 })
@@ -143,7 +143,7 @@ test('upgrades format 1 content, including hardware, and changes only the versio
   await writeFile(at(`hardware/${id}/images/${id}.png`), 'picture')
   const before = await snapshot()
   await openLibrary(root)
-  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 3')]))
+  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 5')]))
   expect(await snapshot()).toEqual(upgraded)
 })
 
@@ -168,10 +168,77 @@ test('upgrades format 2 procedures and cockpit entries without their sources and
   }
   await openLibrary(root)
   const read = async (file: string) => JSON.parse(await text(`aircraft/${id}/${file}`))
-  const now = { ...record, schemaVersion: 3 }
+  const now = { ...record, schemaVersion: 5 }
   expect(await read(`procedures/${id}.json`)).toEqual({ ...now, sections: [{ id, name: '', steps: [{ ...step, details, images: [image] }] }] })
-  expect(await read(`cockpit/${id}.json`)).toEqual({ ...now, ...cockpit, images: [image], actions: [] })
-  expect(await read('action-images.json')).toEqual({ schemaVersion: 3, actions: [{ action: 'a', images: [image] }] })
+  expect(await read(`cockpit/${id}.json`)).toEqual({ ...now, ...cockpit, images: [image], actions: [], states: [] })
+  expect(await read('action-images.json')).toEqual({ schemaVersion: 5, actions: [{ action: 'a', images: [image] }] })
+})
+
+test.each([3, 4])('upgrades format %i descriptions line by line and changes no other content', async (schemaVersion) => {
+  await createVersionOne()
+  const region = { id, entry: id, shape: 'circle', x: 0.1, y: 0.1, width: 0.2, height: 0.2 }
+  const image = { id, file: `${id}.png`, width: 30, height: 20, caption: '', annotations: [{ type: 'arrow', x1: 0, y1: 0, x2: 1, y2: 1, color: '#ffd84d' }] }
+  const states = [{ id, name: 'ON', description: 'One\nTwo', images: [], picture: { region: id } }]
+  const reference = { kind: 'cockpit', id, label: 'Example', state: 'ON', stateId: id, region: id }
+  const actions = [
+    { id: 'a', alias: 'Mine', description: 'First @line\r\n\n  Indented  text\nLast' },
+    { id: 'b', alias: 'Only an alias' },
+    { id: 'c', description: 'x'.repeat(5000) },
+  ]
+  const old: Record<string, object> = {
+    'library.json': { schemaVersion },
+    [aircraftFile]: { schemaVersion, id, name: 'Example Trainer' },
+    [`aircraft/${id}/actions.json`]: { schemaVersion, actions },
+    ...(schemaVersion === 4 && {
+      [`aircraft/${id}/cockpit/${id}.json`]: { schemaVersion, id, name: 'Example', kind: 'control', location: '', description: 'One\nTwo', images: [image], actions: ['a'], states, picture: { image: id } },
+      [`aircraft/${id}/cockpit-views.json`]: { schemaVersion, views: [{ id, name: 'Front', image: `${id}.png`, width: 300, height: 200, regions: [region] }] },
+      [`aircraft/${id}/procedures/${id}.json`]: { schemaVersion, id, name: 'Example', sections: [{ id, name: '', steps: [{ id, type: 'instruction', learningOnly: false, instruction: [{ reference }], details: [], images: [] }] }] },
+    }),
+  }
+  for (const [file, content] of Object.entries(old)) {
+    await mkdir(path.dirname(at(file)), { recursive: true })
+    await writeFile(at(file), formatJson(content))
+  }
+  await openLibrary(root)
+  for (const [file, content] of Object.entries(old)) {
+    if (!file.endsWith('/actions.json')) expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 5 })
+  }
+  expect(JSON.parse(await text(`aircraft/${id}/actions.json`))).toEqual({
+    schemaVersion: 5,
+    actions: [
+      { id: 'a', alias: 'Mine', description: [{ paragraph: [{ text: 'First @line' }] }, { paragraph: [] }, { paragraph: [{ text: '  Indented  text' }] }, { paragraph: [{ text: 'Last' }] }] },
+      { id: 'b', alias: 'Only an alias' },
+      { id: 'c', description: [{ paragraph: [{ text: 'x'.repeat(5000) }] }] },
+    ],
+  })
+  const upgraded = await snapshot()
+  await openLibrary(root)
+  expect(await snapshot()).toEqual(upgraded)
+})
+
+test('upgrades format 3 by adding an empty list of states and changing nothing else', async () => {
+  await createVersionOne()
+  const image = { id, file: `${id}.png`, width: 30, height: 20, caption: 'Where', state: 'ON', annotations: [] }
+  const record = { schemaVersion: 3, id, name: 'Example' }
+  const reference = { kind: 'cockpit', id, label: 'Example', state: '24 V', image: id }
+  const old: Record<string, object> = {
+    'library.json': { schemaVersion: 3 },
+    [aircraftFile]: record,
+    [`aircraft/${id}/procedures/${id}.json`]: { ...record, sections: [{ id, name: '', steps: [{ id, type: 'instruction', learningOnly: false, instruction: [{ reference }], details: [], images: [] }] }] },
+    [`aircraft/${id}/cockpit/${id}.json`]: { ...record, kind: 'control', location: '', description: 'Text', images: [image], actions: ['a'] },
+    [`aircraft/${id}/action-images.json`]: { schemaVersion: 3, actions: [{ action: 'a', images: [image] }] },
+  }
+  for (const [file, content] of Object.entries(old)) {
+    await mkdir(path.dirname(at(file)), { recursive: true })
+    await writeFile(at(file), formatJson(content))
+  }
+  await openLibrary(root)
+  for (const [file, content] of Object.entries(old)) {
+    expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 5, ...(file.includes('/cockpit/') && { states: [] }) })
+  }
+  const upgraded = await snapshot()
+  await openLibrary(root)
+  expect(await snapshot()).toEqual(upgraded)
 })
 
 test.each<[string, LibraryFormat]>([

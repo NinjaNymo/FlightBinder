@@ -1,0 +1,254 @@
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { allPictures, clearLostDefaults, closeUpsOf, type CloseUp, type State } from '../../cockpit/pictures.ts'
+import { actionsMentioning, cockpitKinds, usesOfState } from '../../procedures/document.ts'
+import type { Bindings } from '../../shared/dcs.ts'
+import type { CockpitEntry, Content, Picture, SavedCockpitEntry } from '../../shared/procedures.ts'
+import { api, ApiError, messageOf } from '../api.ts'
+import { usePictureDrafts, type PictureDrafts } from '../pictures.ts'
+import { Footer } from './CategoryDialogs.tsx'
+import { CloseUpPicture } from './CloseUp.tsx'
+import { Notice } from './Notice.tsx'
+import { PictureListEditor } from './Pictures.tsx'
+import { PictureSelect } from './PictureSelect.tsx'
+import { ReferenceSearch } from './ReferenceSearch.tsx'
+import { Button } from './ui/button.tsx'
+import { Dialog } from './ui/dialog.tsx'
+import { Tabs } from './ui/tabs.tsx'
+
+const field = 'mt-1 w-full rounded border border-line bg-canvas px-3 py-2 font-normal'
+const kinds = Object.keys(cockpitKinds) as CockpitEntry['kind'][]
+const empty: CockpitEntry = { name: '', kind: 'control', location: '', description: '', images: [], actions: [], states: [] }
+const toDraft = ({ id: _, version: __, ...rest }: SavedCockpitEntry): CockpitEntry => rest
+
+type Props = {
+  aircraftId: string
+  content: Content
+  bindings?: Bindings
+  entry?: SavedCockpitEntry
+  start?: Pick<CockpitEntry, 'name' | 'kind'>
+  /** Explains how saving the entry relates to other unsaved work. */
+  note?: string
+  onClose: () => void
+  onSaved: (entry: SavedCockpitEntry) => void
+}
+
+/** Creates or edits a cockpit entry. All tabs are saved together or not at all. */
+export function EntryDialog({ aircraftId, content, bindings, entry, start, note, onClose, onSaved }: Props) {
+  // What was opened, so a change saved elsewhere is always detected.
+  const [version, setVersion] = useState(entry?.version)
+  const [base, setBase] = useState<CockpitEntry>(() => (entry ? toDraft(entry) : { ...empty, ...start }))
+  const [draft, setDraft] = useState(base)
+  const [picking, setPicking] = useState(false)
+  const [conflict, setConflict] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<string>()
+  const next = useRef(1)
+  const newId = () => `new-${next.current++}`
+  const drafts = usePictureDrafts(aircraftId, newId)
+
+  // The name takes the focus as the window opens, so the window itself cannot tell where it was before.
+  // A procedure editor takes the focus back itself, and keeps it.
+  const [opener] = useState(() => document.activeElement)
+  useEffect(() => () => void setTimeout(() => {
+    if (opener instanceof HTMLElement && (!document.activeElement || document.activeElement === document.body)) opener.focus()
+  }), [opener])
+
+  const changed = JSON.stringify(draft) !== JSON.stringify(base)
+  const set = (part: Partial<CockpitEntry>) => setDraft((current) => clearLostDefaults({ ...current, ...part }))
+  const setStates = (change: (states: State[]) => State[]) => setDraft((current) => clearLostDefaults({ ...current, states: change(current.states) }))
+  const close = () => (changed && !leaving ? setLeaving(true) : onClose())
+
+  const names = draft.states.map(({ name }) => name.trim().toLowerCase())
+  const missing = !draft.name.trim() ? 'Enter a name under General.'
+    : names.includes('') ? 'Give every state a name, or remove it.'
+    : new Set(names).size !== names.length ? 'Two states have the same name.'
+    : undefined
+  const canSave = !missing && !saving && (!entry || changed || conflict)
+  const closeUps = entry && closeUpsOf(entry.id, content.cockpitViews?.views ?? [])
+  const removedStates = base.states.flatMap((state) => {
+    if (draft.states.some(({ id }) => id === state.id)) return []
+    const uses = [
+      ...usesOfState(state.id, content.procedures).map(({ name }) => name),
+      ...actionsMentioning(bindings?.actions ?? [], ({ stateId }) => stateId === state.id).map(({ alias, name }) => alias || name.trim()),
+    ]
+    return uses.length ? [{ state, uses }] : []
+  })
+
+  /** Loads what was saved elsewhere, so the pilot can decide which version to keep. */
+  async function compare() {
+    const latest = (await api.content(aircraftId)).cockpit.find(({ id }) => id === entry?.id)
+    if (!latest) return false
+    // A picture deleted elsewhere no longer has a file, so it cannot be saved again.
+    const saved = allPictures(latest)
+    const available = (images: Picture[]) => images.filter(({ id }) => id.startsWith('new-') || saved.some((picture) => picture.id === id))
+    setDraft((current) => clearLostDefaults({ ...current, images: available(current.images), states: current.states.map((state) => ({ ...state, images: available(state.images) })) }))
+    setVersion(latest.version)
+    setBase(toDraft(latest))
+    setConflict(true)
+    return true
+  }
+
+  async function save() {
+    if (!canSave) return
+    setSaving(true)
+    setProblem(undefined)
+    try {
+      onSaved(await api.saveCockpit(aircraftId, entry?.id, { version, entry: draft, uploads: drafts.uploadsFor(allPictures(draft)) }))
+    } catch (error) {
+      const compared = error instanceof ApiError && error.code === 'stale' && (await compare().catch(() => false))
+      if (!compared) setProblem(messageOf(error))
+      setSaving(false)
+    }
+  }
+
+  const general = (
+    // Enter in a single line saves, as in other small forms.
+    <form className="flex h-full flex-col gap-4 text-sm font-medium" onSubmit={(event) => { event.preventDefault(); void save() }}>
+      <div className="grid grid-cols-2 gap-4">
+        <label>Name<input autoFocus value={draft.name} maxLength={120} autoComplete="off" onChange={(event) => set({ name: event.target.value })} className={field} /></label>
+        <label>Type
+          <select value={draft.kind} onChange={(event) => set({ kind: event.target.value as CockpitEntry['kind'] })} className={`${field} h-10`}>
+            {kinds.map((kind) => <option key={kind} value={kind}>{cockpitKinds[kind]}</option>)}
+          </select>
+        </label>
+      </div>
+      <label>Location<input value={draft.location} maxLength={300} placeholder="Left console, front" onChange={(event) => set({ location: event.target.value })} className={field} /></label>
+      <label className="flex min-h-32 flex-1 flex-col">Description
+        <textarea value={draft.description} maxLength={20_000} placeholder="What it does, how to use it, or what to look for" onChange={(event) => set({ description: event.target.value })} className={`${field} flex-1 resize-none`} />
+      </label>
+      {/* Lets Enter submit without a second visible button. */}
+      <button type="submit" hidden />
+    </form>
+  )
+  const pictures = (
+    <div className="space-y-5">
+      <p className="text-sm text-muted">Optional. Pictures of the item in general. Pictures of one state, such as ON, belong under States.</p>
+      <PictureListEditor pictures={draft.images} onChange={(images) => set({ images })} drafts={drafts} />
+      {!!closeUps?.length && (
+        <section>
+          <h3 className="mb-1 text-sm font-medium">Close-ups from the virtual cockpit</h3>
+          <p className="mb-2 text-sm text-muted">Shown automatically for every region linked to this entry.</p>
+          <div className="flex flex-wrap gap-4">{closeUps.map((closeUp) => <CloseUpPicture key={closeUp.region.id} aircraftId={aircraftId} name={draft.name} closeUp={closeUp} />)}</div>
+        </section>
+      )}
+      {(allPictures(draft).length > 0 || !!closeUps?.length || draft.picture) && (
+        <PictureSelect
+          label="Show first" none="Automatic" value={draft.picture} closeUps={content.cockpitViews && (closeUps ?? [])} onChange={(picture) => set({ picture })}
+          groups={[{ title: 'Pictures', pictures: draft.images }, ...draft.states.map(({ name, images }) => ({ title: `State ${name || 'without a name'}`, pictures: images }))]}
+        />
+      )}
+    </div>
+  )
+  const actions = (
+    <div>
+      <p className="mb-3 text-sm text-muted">Optional. The DCS actions that operate this item. Their current bindings are shown with it.</p>
+      <ul className="space-y-1 text-sm">
+        {draft.actions.map((id) => (
+          <li key={id} className="flex items-center justify-between gap-2 rounded border border-line px-3 py-1">
+            {bindings?.actions.find((action) => action.id === id)?.name ?? 'Action no longer available'}
+            <Button variant="ghost" size="icon" className="size-7" aria-label="Remove related action" onClick={() => set({ actions: draft.actions.filter((item) => item !== id) })}><Trash2 aria-hidden="true" /></Button>
+          </li>
+        ))}
+      </ul>
+      {picking ? (
+        <div className="mt-2 rounded border border-line p-2">
+          <ReferenceSearch actions={(bindings?.actions ?? []).filter(({ id }) => !draft.actions.includes(id))} onCancel={() => setPicking(false)} onPick={({ id }) => { set({ actions: [...draft.actions, id] }); setPicking(false) }} />
+        </div>
+      ) : <Button variant="outline" className="mt-2 h-8" onClick={() => setPicking(true)}>Add related action</Button>}
+    </div>
+  )
+
+  return (
+    <Dialog title={entry ? 'Edit cockpit entry' : 'New cockpit entry'} description={entry?.name} size="wide" onClose={close}>
+      {note && <p className="mb-4 rounded border border-line px-3 py-2 text-sm text-muted">{note}</p>}
+      {conflict && (
+        <div className="mb-4">
+          <Notice title="Changed somewhere else">
+            <p>Another browser saved changes to this entry while you were editing. Nothing has been overwritten. If you save yours, it replaces the whole saved entry. Pictures that were deleted there are no longer in your version.</p>
+            <Button variant="outline" className="mt-3" onClick={onClose}>Discard mine and keep the saved version</Button>
+          </Notice>
+        </div>
+      )}
+      <Tabs
+        label="Parts of this entry"
+        tall
+        tabs={[
+          { id: 'general', title: 'General', content: general },
+          { id: 'pictures', title: 'Pictures', content: pictures },
+          { id: 'states', title: 'States', content: <StatesEditor states={draft.states} entryPictures={draft.images} closeUps={content.cockpitViews && (closeUps ?? [])} drafts={drafts} newId={newId} onChange={setStates} /> },
+          { id: 'actions', title: 'Related actions', content: actions },
+        ]}
+      />
+      {removedStates.map(({ state, uses }) => (
+        <p key={state.id} className="mt-3 text-sm text-warning">{state.name} is used in {uses.join(', ')}. The text there stays, but marks the state as removed.</p>
+      ))}
+      {missing && (changed || !!entry) && <p className="mt-3 text-sm text-warning">{missing}</p>}
+      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
+      <Footer leaving={leaving} canSave={canSave} saveLabel={saving ? 'Saving…' : conflict ? 'Save mine instead' : 'Save entry'} onStay={() => setLeaving(false)} onDiscard={onClose} onCancel={close} onSave={() => void save()} />
+    </Dialog>
+  )
+}
+
+/** Named states, such as ON and OFF. One is open at a time. */
+function StatesEditor({ states, entryPictures, closeUps, drafts, newId, onChange }: {
+  states: State[]; entryPictures: Picture[]; closeUps?: CloseUp[]; drafts: PictureDrafts; newId: () => string; onChange: (change: (states: State[]) => State[]) => void
+}) {
+  const [open, setOpen] = useState<string>()
+  const update = (id: string, part: Partial<State>) => onChange((current) => current.map((state) => (state.id === id ? { ...state, ...part } : state)))
+  const move = (index: number, by: -1 | 1) => onChange((current) => {
+    const ordered = [...current]
+    ordered.splice(index + by, 0, ...ordered.splice(index, 1))
+    return ordered
+  })
+  function add() {
+    const id = newId()
+    onChange((current) => [...current, { id, name: '', description: '', images: [] }])
+    setOpen(id)
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      <p className="text-muted">Optional. What the item can show or be set to, such as ON and OFF. A procedure step can ask for one of them.</p>
+      {states.length > 0 && (
+        <ul className="space-y-2">
+          {states.map((state, index) => {
+            const title = state.name.trim() || `State ${index + 1}`
+            const expanded = state.id === open
+            const Icon = expanded ? ChevronDown : ChevronRight
+            return (
+              <li key={state.id} className="rounded border border-line">
+                <div className="flex items-center gap-1 px-2 py-1">
+                  <button type="button" aria-expanded={expanded} aria-label={`Edit state ${title}`} onClick={() => setOpen(expanded ? undefined : state.id)} className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 py-1 text-left">
+                    <Icon aria-hidden="true" className="size-4 shrink-0 text-muted" />
+                    <span className="min-w-0 font-medium break-words">{title}</span>
+                    {state.images.length > 0 && <span className="shrink-0 text-xs text-muted">{state.images.length} {state.images.length === 1 ? 'picture' : 'pictures'}</span>}
+                  </button>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Move state ${title} up`} disabled={index === 0} onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></Button>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Move state ${title} down`} disabled={index === states.length - 1} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></Button>
+                  <Button variant="ghost" size="icon" className="size-8" aria-label={`Remove state ${title}`} onClick={() => onChange((current) => current.filter(({ id }) => id !== state.id))}><Trash2 aria-hidden="true" /></Button>
+                </div>
+                {expanded && (
+                  <div className="space-y-3 border-t border-line p-3">
+                    <label className="block font-medium">State name<input autoFocus={!state.name} value={state.name} maxLength={120} autoComplete="off" placeholder="ON" onChange={(event) => update(state.id, { name: event.target.value })} className={field} /></label>
+                    <label className="block font-medium">State description
+                      <textarea value={state.description} rows={2} maxLength={20_000} placeholder="What it means, or how to recognise it" onChange={(event) => update(state.id, { description: event.target.value })} className={field} />
+                    </label>
+                    <PictureListEditor pictures={state.images} onChange={(images) => update(state.id, { images })} drafts={drafts} />
+                    {(state.images.length > 0 || entryPictures.length > 0 || !!closeUps?.length || state.picture) && (
+                      <PictureSelect
+                        label="Show first" none="Automatic" value={state.picture} closeUps={closeUps} onChange={(picture) => update(state.id, { picture })}
+                        groups={[{ title: 'This state', pictures: state.images }, { title: 'The entry in general', pictures: entryPictures }]}
+                      />
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Button variant="outline" className="h-8" disabled={states.length >= 50} onClick={add}><Plus aria-hidden="true" />Add state</Button>
+    </div>
+  )
+}

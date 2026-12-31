@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Circle, MoveUpRight, Pencil, Square, Trash2, Type } from 'lucide-react'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import type { Annotation, Picture } from '../../shared/procedures.ts'
 import { messageOf } from '../api.ts'
 import { cn } from '../lib/utils.ts'
@@ -7,12 +7,14 @@ import type { PictureDrafts, UrlOf } from '../pictures.ts'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
+type Size = Pick<Picture, 'width' | 'height'>
+
 /** Draws over a picture in its own pixels, so drawings scale with it. */
-function Drawing({ picture, annotations, selected }: { picture: Picture; annotations: Annotation[]; selected?: number }) {
+export function Drawing({ picture, annotations, selected, testId }: { picture: Size; annotations: Annotation[]; selected?: number; testId?: string }) {
   const { width, height } = picture
   const unit = Math.max(width, height) / 100
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
+    <svg aria-hidden="true" data-testid={testId} viewBox={`0 0 ${width} ${height}`} className="pointer-events-none absolute inset-0 size-full">
       {annotations.map((item, index) => {
         const [x1, y1, x2, y2] = [item.x1 * width, item.y1 * height, item.x2 * width, item.y2 * height]
         const line = { fill: 'none', stroke: item.color, strokeWidth: unit * (index === selected ? 0.9 : 0.55), strokeLinejoin: 'round', strokeLinecap: 'round' } as const
@@ -29,8 +31,12 @@ function Drawing({ picture, annotations, selected }: { picture: Picture; annotat
   )
 }
 
-/** Pictures with captions. Selecting one enlarges it. */
-export function PictureList({ pictures, urlOf, first }: { pictures: Picture[]; urlOf: UrlOf; first?: string }) {
+/** Drawings that belong to one mention, over the shared ones. */
+export const MentionMarks = ({ size, annotations }: { size: Size; annotations: Annotation[] }) =>
+  annotations.length > 0 && <Drawing picture={size} annotations={annotations} testId="mention-marks" />
+
+/** Pictures with captions. Selecting one enlarges it. `marksOf` adds drawings that are not part of the picture. */
+export function PictureList({ pictures, urlOf, first, marksOf = () => [] }: { pictures: Picture[]; urlOf: UrlOf; first?: string; marksOf?: (picture: Picture) => Annotation[] }) {
   const [open, setOpen] = useState<Picture>()
   const ordered = [...pictures].sort((a, b) => Number(b.id === first) - Number(a.id === first))
   const alt = (picture: Picture) => [picture.state, picture.caption].filter(Boolean).join(': ') || 'Picture'
@@ -41,6 +47,7 @@ export function PictureList({ pictures, urlOf, first }: { pictures: Picture[]; u
           <button type="button" aria-label={`Enlarge ${alt(picture)}`} onClick={() => setOpen(picture)} className="relative block w-full cursor-zoom-in">
             <img src={urlOf(picture)} alt={alt(picture)} className="w-full rounded" style={{ aspectRatio: `${picture.width} / ${picture.height}` }} />
             <Drawing picture={picture} annotations={picture.annotations} />
+            <MentionMarks size={picture} annotations={marksOf(picture)} />
           </button>
           <Caption picture={picture} />
         </li>
@@ -50,6 +57,7 @@ export function PictureList({ pictures, urlOf, first }: { pictures: Picture[]; u
           <div className="relative mx-auto" style={{ aspectRatio: `${open.width} / ${open.height}`, width: `min(100%, calc((100dvh - 190px) * ${open.width / open.height}))` }}>
             <img src={urlOf(open)} alt={alt(open)} className="size-full" />
             <Drawing picture={open} annotations={open.annotations} />
+            <MentionMarks size={open} annotations={marksOf(open)} />
           </div>
           <Caption picture={open} />
         </Dialog>
@@ -116,7 +124,7 @@ export function PictureListEditor({ pictures, onChange, drafts }: { pictures: Pi
         <input type="file" multiple accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(event) => { void add([...(event.target.files ?? [])]); event.target.value = '' }} />
       </label>
       {problem && <p role="alert" className="mt-2 text-sm text-warning">{problem}</p>}
-      {open && <AnnotateDialog picture={open} url={drafts.urlOf(open)} onChange={(annotations) => update(open.id, { annotations })} onClose={() => setAnnotating(undefined)} />}
+      {open && <AnnotateDialog title="Annotate picture" description="The original picture stays unchanged." size={open} annotations={open.annotations} background={<img src={drafts.urlOf(open)} alt="" draggable={false} className="size-full" />} onChange={(annotations) => update(open.id, { annotations })} onClose={() => setAnnotating(undefined)} />}
     </div>
   )
 }
@@ -124,15 +132,27 @@ export function PictureListEditor({ pictures, onChange, drafts }: { pictures: Pi
 const colors = { Yellow: '#ffd84d', Red: '#ff5a4f', Blue: '#5ab8ff', White: '#ffffff' }
 const drawTools = { arrow: MoveUpRight, rectangle: Square, circle: Circle, text: Type }
 
+type AnnotateProps = {
+  title: string
+  description: string
+  size: Size
+  /** The picture, filling its container. */
+  background: ReactNode
+  annotations: Annotation[]
+  /** Shown below the drawings, but not changed here. */
+  shared?: Annotation[]
+  onChange: (annotations: Annotation[]) => void
+  onClose: () => void
+}
+
 /** Draws arrows, shapes and text over a picture. The picture itself is never changed. */
-function AnnotateDialog({ picture, url, onChange, onClose }: { picture: Picture; url: string; onChange: (annotations: Annotation[]) => void; onClose: () => void }) {
+export function AnnotateDialog({ title, description, size, background, annotations, shared = [], onChange, onClose }: AnnotateProps) {
   const [tool, setTool] = useState<Annotation['type']>('arrow')
   const [color, setColor] = useState(colors.Yellow)
   const [text, setText] = useState('')
   const [current, setCurrent] = useState<Annotation>()
   const [selected, setSelected] = useState<number>()
   const canvas = useRef<HTMLDivElement>(null)
-  const { annotations } = picture
 
   const position = (event: PointerEvent) => {
     const box = canvas.current!.getBoundingClientRect()
@@ -141,7 +161,7 @@ function AnnotateDialog({ picture, url, onChange, onClose }: { picture: Picture;
   }
   const drawn = current ? [...annotations, current] : annotations
   return (
-    <Dialog title="Annotate picture" description="The original picture stays unchanged." size="full" onClose={onClose}>
+    <Dialog title={title} description={description} size="full" onClose={onClose}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Tool" className="flex gap-1">
           {(Object.keys(drawTools) as Annotation['type'][]).map((name) => {
@@ -163,7 +183,7 @@ function AnnotateDialog({ picture, url, onChange, onClose }: { picture: Picture;
             ref={canvas}
             data-testid="drawing"
             className="relative mx-auto cursor-crosshair touch-none select-none"
-            style={{ aspectRatio: `${picture.width} / ${picture.height}`, width: `min(100%, calc((100dvh - 220px) * ${picture.width / picture.height}))` }}
+            style={{ aspectRatio: `${size.width} / ${size.height}`, width: `min(100%, calc((100dvh - 220px) * ${size.width / size.height}))` }}
             onPointerDown={(event) => {
               if (event.button !== 0) return
               const { x, y } = position(event)
@@ -185,13 +205,15 @@ function AnnotateDialog({ picture, url, onChange, onClose }: { picture: Picture;
             }}
             onPointerCancel={() => setCurrent(undefined)}
           >
-            <img src={url} alt="" draggable={false} className="size-full" />
-            <Drawing picture={picture} annotations={drawn} selected={selected} />
+            {background}
+            <Drawing picture={size} annotations={shared} />
+            <Drawing picture={size} annotations={drawn} selected={selected} />
           </div>
         </div>
         <div className="w-52 shrink-0 text-sm">
           <h3 className="font-semibold">Annotations</h3>
           {!annotations.length && <p className="mt-1 text-muted">Drag on the picture to add one.</p>}
+          {shared.length > 0 && <p className="mt-1 text-muted">The picture’s own annotations are shown too. Change them in its cockpit entry.</p>}
           <ul className="mt-1">
             {annotations.map((item, index) => (
               <li key={index} onMouseEnter={() => setSelected(index)} onMouseLeave={() => setSelected(undefined)} className="flex items-center gap-2 py-0.5">

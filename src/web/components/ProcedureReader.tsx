@@ -2,47 +2,22 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { shortDeviceName } from '../../dcs/combos.ts'
 import { inputLabel, locate } from '../../hardware/resolve.ts'
-import { lineText, referencesIn, resolveReference, stepsOf, stepTypes } from '../../procedures/document.ts'
+import { referencesIn, stepsOf, stepTypes } from '../../procedures/document.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
 import type { HardwareDevice } from '../../shared/hardware.ts'
-import type { Block, Content, Line, Procedure, Reference, Step } from '../../shared/procedures.ts'
+import type { Content, Procedure, Reference, Step } from '../../shared/procedures.ts'
 import { cn } from '../lib/utils.ts'
 import { formatRoute, sessionPreference } from '../navigation.ts'
 import type { UrlOf } from '../pictures.ts'
 import { ActionDetails } from './ActionDetails.tsx'
-import { CockpitDetails } from './CockpitWorkspace.tsx'
+import { CockpitDetails } from './CockpitDetails.tsx'
 import { Combo } from './Combo.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureList } from './Pictures.tsx'
+import { BlocksView, LineView } from './TextView.tsx'
 import { Button } from './ui/button.tsx'
 
 type Context = { content: Content; data?: Bindings; hardware: HardwareDevice[] }
-type Open = (reference: Reference) => void
-
-export function LineView({ line, content, data, onOpen }: { line: Line; content: Content; data?: Bindings; onOpen?: Open }) {
-  if (!lineText(line).trim()) return <span className="text-muted italic">No instruction yet</span>
-  return line.map((item, index) => {
-    if (!('reference' in item)) return <span key={index} className={cn(item.bold && 'font-semibold', item.italic && 'italic')}>{item.text}</span>
-    const { reference } = item
-    const target = resolveReference(reference, data?.actions ?? [], content)
-    const text = `${target?.name ?? reference.label}${reference.state ? ` → ${reference.state}` : ''}`
-    const look = cn('mention', !target && 'mention-missing')
-    const title = target ? [target.fullName, target.type].filter(Boolean).join(' · ') : 'No longer available'
-    if (!onOpen || !target) return <span key={index} className={look} title={title}>{text}{!target && <span className="sr-only"> (no longer available)</span>}</span>
-    return <button key={index} type="button" title={title} onClick={(event) => { event.stopPropagation(); onOpen(reference) }} className={cn(look, 'cursor-pointer hover:bg-raised')}>{text}</button>
-  })
-}
-
-const BlocksView = ({ blocks, ...rest }: { blocks: Block[]; content: Content; data?: Bindings; onOpen: Open }) => (
-  <div className="rich-text space-y-2 text-sm">
-    {blocks.map((block, index) => {
-      // An empty paragraph is the pilot's blank line.
-      if ('paragraph' in block) return <p key={index} className="min-h-4">{block.paragraph.length > 0 && <LineView line={block.paragraph} {...rest} />}</p>
-      const items = block.items.map((item, position) => <li key={position}>{item.length > 0 && <LineView line={item} {...rest} />}</li>)
-      return block.list === 'bullet' ? <ul key={index}>{items}</ul> : <ol key={index}>{items}</ol>
-    })}
-  </div>
-)
 
 function ActionBindings({ action, data, hardware }: { action: Action; data: Bindings; hardware: HardwareDevice[] }) {
   if (!action.bindings.length) {
@@ -203,7 +178,7 @@ export function ProcedureReader({ aircraftId, positionKey, procedure, stepId, on
             onShowHardware={() => void (location.hash = formatRoute({ section: 'hardware', aircraftId, actionId: action.id }))}
           />
         )}
-        {entry && <CockpitDetails key={entry.id} aircraftId={aircraftId} entry={entry} content={content} bindings={data} mention={mention} onClose={() => setMention(undefined)} />}
+        {entry && <CockpitDetails key={JSON.stringify(mention)} aircraftId={aircraftId} entry={entry} content={content} bindings={data} mention={mention} onClose={() => setMention(undefined)} />}
       </div>
     </div>
   )

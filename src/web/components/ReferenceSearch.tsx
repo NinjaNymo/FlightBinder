@@ -14,7 +14,7 @@ type Props = {
   onCreate?: (kind: CockpitEntry['kind'], name: string) => void
 }
 
-const creatable = { control: 'a switch or control', instrument: 'an instrument', indicator: 'a light or indicator' } as const
+const creatable = { control: 'a switch or control', instrument: 'an instrument', indicator: 'a light or indicator', display: 'a display' } as const
 
 /** One searchable list of everything a step can mention. The arrow keys, Enter and Escape work. */
 export function ReferenceSearch({ actions, cockpit = [], onPick, onCancel, onCreate }: Props) {

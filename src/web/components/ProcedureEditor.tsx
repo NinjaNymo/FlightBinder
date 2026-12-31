@@ -10,11 +10,12 @@ import { api, ApiError, messageOf } from '../api.ts'
 import { cn } from '../lib/utils.ts'
 import { unsaved } from '../navigation.ts'
 import { usePictureDrafts, type PictureDrafts } from '../pictures.ts'
-import { EntryDialog } from './CockpitWorkspace.tsx'
+import { EntryDialog } from './EntryDialog.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureListEditor } from './Pictures.tsx'
-import { LineView, ProcedureReader, TypeBadge } from './ProcedureReader.tsx'
+import { ProcedureReader, TypeBadge } from './ProcedureReader.tsx'
 import { ReferenceContext, RichTextEditor, type ReferenceTools } from './RichText.tsx'
+import { LineView } from './TextView.tsx'
 import { Button } from './ui/button.tsx'
 
 type Props = {
@@ -63,6 +64,7 @@ export function ProcedureEditor({ aircraftId, saved, startStep, content, data, h
   // An entry created from a mention is usable at once, before the content reloads.
   const known = useMemo<Content>(() => ({ ...content, cockpit: [...content.cockpit, ...added.filter(({ id }) => !content.cockpit.some((entry) => entry.id === id))] }), [content, added])
   const tools: ReferenceTools = {
+    aircraftId,
     actions: data?.actions ?? [],
     content: known,
     create: (kind, name) => new Promise((resolve) => setCreating({
@@ -216,7 +218,7 @@ export function ProcedureEditor({ aircraftId, saved, startStep, content, data, h
           }}><Plus aria-hidden="true" />Add section</Button>
         </div>
       </div>
-      {creating && <EntryDialog aircraftId={aircraftId} content={known} bindings={data} start={creating.start} onClose={() => creating.finish()} onSaved={creating.finish} />}
+      {creating && <EntryDialog aircraftId={aircraftId} content={known} bindings={data} start={creating.start} note="Save entry adds this to your cockpit reference right away, even if you do not save the procedure." onClose={() => creating.finish()} onSaved={creating.finish} />}
     </ReferenceContext>
   )
 }

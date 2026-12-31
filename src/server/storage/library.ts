@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { aircraftFileSchema, libraryFileSchema, SCHEMA_VERSION } from '../../shared/aircraft.ts'
+import { cockpitViewsFileSchema } from '../../shared/cockpit-views.ts'
 import { catalogueFileSchema, categoriesFileSchema, deviceFileSchema, personalActionsFileSchema } from '../../shared/dcs.ts'
 import { hardwareFileSchema } from '../../shared/hardware.ts'
 import { actionImagesFileSchema, cockpitFileSchema, procedureFileSchema } from '../../shared/procedures.ts'
@@ -34,6 +35,7 @@ const aircraftFormats: [RegExp, z.ZodType][] = [
   [/^devices\/[^/]+\.json$/, deviceFileSchema],
   [/^procedures\/[^/]+\.json$/, procedureFileSchema],
   [/^cockpit\/[^/]+\.json$/, cockpitFileSchema],
+  [/^cockpit-views\.json$/, cockpitViewsFileSchema],
   [/^action-images\.json$/, actionImagesFileSchema],
 ]
 
@@ -54,6 +56,27 @@ export const currentFormat: LibraryFormat = {
         }
         for (const [file, content] of files) {
           if (/^aircraft\/[^/]+\/(procedures\/|cockpit\/|action-images\.json$)/.test(file)) files.set(file, convert(content) as typeof content)
+        }
+      },
+    },
+    // Format 4 adds cockpit views, and named states to cockpit entries. Everything written before stays as it is.
+    {
+      from: 3,
+      migrate: (files) => {
+        for (const [file, content] of files) if (/^aircraft\/[^/]+\/cockpit\//.test(file)) content.states = []
+      },
+    },
+    // Format 5 stores action descriptions as text with mentions, one paragraph for each line. Mentions can hold marks, which older ones do not have.
+    {
+      from: 4,
+      migrate: (files) => {
+        for (const [file, content] of files) {
+          if (!/^aircraft\/[^/]+\/actions\.json$/.test(file)) continue
+          for (const action of content.actions as { description?: unknown }[]) {
+            if (typeof action.description !== 'string') continue
+            if (action.description) action.description = action.description.split(/\r\n|\r|\n/).map((text) => ({ paragraph: text ? [{ text }] : [] }))
+            else delete action.description
+          }
         }
       },
     },

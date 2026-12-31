@@ -1,0 +1,68 @@
+import type { Annotation, Picture, Reference } from '../shared/procedures.ts'
+import { allPictures, chosenPicture, closeUpArea, type CloseUp, type PictureChoice, type Shown, type State } from './pictures.ts'
+
+/** Drawings that belong to one mention, tied to the picture they were drawn on. */
+export type Marks = NonNullable<Reference['marks']>
+type Area = { x: number; y: number; width: number; height: number }
+
+export const targetOf = (shown: Shown): Marks['target'] =>
+  'image' in shown ? { image: shown.image.id } : { region: shown.closeUp.region.id, file: shown.closeUp.view.image }
+
+export const choiceOf = (target: Marks['target']): PictureChoice => ('image' in target ? { image: target.image } : { region: target.region })
+
+/** The marks to draw over a picture. Nothing, unless it is exactly the picture they were drawn on. */
+export function marksOn(shown: Shown, marks?: Marks): Annotation[] {
+  if (!marks) return []
+  const { target, annotations } = marks
+  const same = 'image' in target
+    ? 'image' in shown && shown.image.id === target.image
+    : 'closeUp' in shown && shown.closeUp.region.id === target.region && shown.closeUp.view.image === target.file
+  return same ? annotations : []
+}
+
+const clamp = (value: number) => Math.min(1, Math.max(0, value))
+const convert = (annotation: Annotation, x: (value: number) => number, y: (value: number) => number): Annotation =>
+  ({ ...annotation, x1: x(annotation.x1), y1: y(annotation.y1), x2: x(annotation.x2), y2: y(annotation.y2) })
+
+/** From fractions of a whole picture to fractions of a part of it. Marks beside the part get values outside 0 to 1. */
+export const intoArea = (annotation: Annotation, area: Area) =>
+  convert(annotation, (value) => (value - area.x) / area.width, (value) => (value - area.y) / area.height)
+/** From fractions of a part of a picture to fractions of the whole. */
+export const fromArea = (annotation: Annotation, area: Area) =>
+  convert(annotation, (value) => clamp(area.x + value * area.width), (value) => clamp(area.y + value * area.height))
+
+/**
+ * Why marks need attention: their picture was `removed`, the screenshot behind a close-up was `replaced`, the mention
+ * now shows an `other` picture, some lie `outside` a region that was moved, or the views are `unreadable`.
+ */
+export type MarksProblem = 'removed' | 'replaced' | 'other' | 'outside' | 'unreadable'
+
+export function marksProblem(reference: Reference, item?: { images: Picture[]; states: State[]; closeUps?: CloseUp[] }): MarksProblem | undefined {
+  const { marks } = reference
+  if (!marks || !item) return undefined
+  const { target } = marks
+  const choice = chosenPicture(reference)
+  if ('image' in target) {
+    if (!allPictures(item).some(({ id }) => id === target.image)) return 'removed'
+    return choice && 'image' in choice && choice.image === target.image ? undefined : 'other'
+  }
+  if (!item.closeUps) return 'unreadable'
+  const closeUp = item.closeUps.find(({ region }) => region.id === target.region)
+  if (!closeUp) return 'removed'
+  if (closeUp.view.image !== target.file) return 'replaced'
+  if (!choice || !('region' in choice) || choice.region !== target.region) return 'other'
+  const area = closeUpArea(closeUp.region, closeUp.view)
+  const inside = (value: number) => value > -1e-6 && value < 1 + 1e-6
+  return marks.annotations.map((mark) => intoArea(mark, area)).every(({ x1, y1, x2, y2 }) => [x1, y1, x2, y2].every(inside)) ? undefined : 'outside'
+}
+
+/** Marks that can no longer be shown at all. */
+export const marksLost = (reference: Reference, item?: Parameters<typeof marksProblem>[1]) => ['removed', 'replaced'].includes(marksProblem(reference, item) ?? '')
+
+export const marksMessages: Record<MarksProblem, string> = {
+  removed: 'The picture with the marks for this mention was removed, so they are not shown.',
+  replaced: 'The cockpit picture was replaced after the marks for this mention were drawn, so they are not shown.',
+  other: 'The marks for this mention are on another picture.',
+  outside: 'The region was changed, so some marks for this mention lie outside the close-up.',
+  unreadable: 'The virtual cockpit could not be read, so the marks for this mention are not shown.',
+}

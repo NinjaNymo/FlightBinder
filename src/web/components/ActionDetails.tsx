@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { shortDeviceName } from '../../dcs/combos.ts'
 import { inputLabel, locate } from '../../hardware/resolve.ts'
+import { blocksText, lostParts, resolveReference } from '../../procedures/document.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
 import type { HardwareDevice } from '../../shared/hardware.ts'
 import type { Reference } from '../../shared/procedures.ts'
-import { DetailPart, ExpectedState, UsedIn } from './CockpitWorkspace.tsx'
+import { CockpitDetails, DetailPart, ExpectedState, UsedIn } from './CockpitDetails.tsx'
 import { Combo, customModifiers } from './Combo.tsx'
 import { DetailPanel } from './DetailPanel.tsx'
 import { EditActionDialog } from './EditActionDialog.tsx'
@@ -13,6 +14,7 @@ import { formatRoute } from '../navigation.ts'
 import { savedPictureUrl } from '../pictures.ts'
 import { Notice } from './Notice.tsx'
 import { PictureList } from './Pictures.tsx'
+import { BlocksView } from './TextView.tsx'
 import { Button } from './ui/button.tsx'
 
 type Props = { aircraftId: string; data: Bindings; action: Action; refresh: () => Promise<Bindings>; onClose: () => void; hardware?: HardwareDevice[]; onShowHardware?: () => void; mention?: Reference }
@@ -22,12 +24,18 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
   const pictures = content?.actionImages.find((item) => item.action === action.id)?.images ?? []
   const entries = content?.cockpit.filter((entry) => entry.actions.includes(action.id)) ?? []
   const [editing, setEditing] = useState(false)
+  // A cockpit item opened from the description. It takes the place of the action here, so the page and a procedure's step stay as they are.
+  const [opened, setOpened] = useState<Reference>()
+  const openedEntry = opened && content?.cockpit.find(({ id }) => id === opened.id)
   const located = action.bindings.some((binding) => locate(binding, data, hardware).length > 0)
   const categories = data.categories.filter(({ id }) => action.categories.includes(id))
   const withBindings = data.devices.filter(({ id }) => [...action.bindings, ...action.removed].some((item) => item.device === id))
   const partial = data.devices.filter((device) => !device.reportImportedAt)
   const custom = [...new Set(action.bindings.flatMap(customModifiers))]
 
+  if (content && openedEntry) {
+    return <CockpitDetails aircraftId={aircraftId} entry={openedEntry} content={content} bindings={data} mention={opened} from={{ action, back: () => setOpened(undefined) }} onClose={onClose} />
+  }
   return (
     <DetailPanel
       label="Action details"
@@ -51,11 +59,15 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
         </>
       }
     >
-      {content && <ExpectedState mention={mention} pictures={pictures} />}
+      {content && mention && <ExpectedState state={mention.state} lost={lostParts(mention, resolveReference(mention, [action], content))} />}
       {action.missing && (
         <Notice title="Not in the newest reports"><p>DCS no longer listed this command. It is kept so nothing that refers to it breaks.</p></Notice>
       )}
-      {action.description && <p className="text-sm break-words whitespace-pre-wrap">{action.description}</p>}
+      {action.description.length > 0 && (
+        <div className="break-words whitespace-pre-wrap">
+          {content ? <BlocksView blocks={action.description} content={content} data={data} onOpen={(reference) => reference.kind === 'cockpit' && setOpened(reference)} /> : <p className="text-sm">{blocksText(action.description)}</p>}
+        </div>
+      )}
 
       <DetailPart title="Current bindings">
         {!action.bindings.length && (

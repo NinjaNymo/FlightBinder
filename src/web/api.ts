@@ -1,4 +1,5 @@
 import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } from '../shared/aircraft.ts'
+import { cockpitViewsSchema, type SaveCockpitViews } from '../shared/cockpit-views.ts'
 import { bindingsSchema, importPreviewSchema, type ImportRequest } from '../shared/dcs.ts'
 import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
 import {
@@ -62,6 +63,8 @@ export const api = {
     procedureSchema.parse(await request(`/api/aircraft/${aircraft}/procedures${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
   saveCockpit: async (aircraft: string, id: string | undefined, body: { version?: string; entry: CockpitEntry; uploads: Upload[] }) =>
     cockpitEntrySchema.parse(await request(`/api/aircraft/${aircraft}/cockpit${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
+  saveCockpitViews: async (aircraft: string, body: SaveCockpitViews) =>
+    cockpitViewsSchema.parse(await request(`/api/aircraft/${aircraft}/cockpit-views`, 'PUT', body)),
   removeItem: (aircraft: string, collection: 'procedures' | 'cockpit', { id, version }: { id: string; version: string }) =>
     request(`/api/aircraft/${aircraft}/${collection}/${id}`, 'DELETE', { version }),
   saveAction: (aircraft: string, body: SaveAction) => request(`/api/aircraft/${aircraft}/actions`, 'PUT', body),

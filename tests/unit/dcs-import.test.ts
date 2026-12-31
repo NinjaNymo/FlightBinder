@@ -83,7 +83,14 @@ test('a preview changes nothing', async () => {
 test('repeating an import creates no duplicates and keeps personal details', async () => {
   await importFiles(all())
   const { version } = await find(ids.flaps)
-  await saveAction(library, aircraft, { action: ids.flaps, details: { version, alias: 'Flaps', description: 'Mine' } })
+  const marks = { target: { image: aircraft }, annotations: [{ type: 'arrow' as const, x1: 0, y1: 0, x2: 0.5, y2: 0.5, color: '#ffd84d' }] }
+  const description = [
+    { paragraph: [{ text: 'See ' }, { reference: { kind: 'cockpit' as const, id: aircraft, label: 'Example switch', state: 'ON', image: aircraft, marks } }] },
+    { paragraph: [] },
+    { paragraph: [{ text: '  Last line' }] },
+  ]
+  await saveAction(library, aircraft, { action: ids.flaps, details: { version, alias: 'Flaps', description } })
+  expect((await find(ids.flaps)).description).toEqual(description)
   const before = await getBindings(library, aircraft)
   const preview = await importFiles(all())
   expect(preview.devices.map((device) => device.status)).toEqual(['unchanged', 'unchanged', 'unchanged'])
@@ -199,9 +206,15 @@ test('refuses an import reviewed against older content, and stale personal detai
   await expect(acceptImport(library, aircraft, { files: uploads, basis, pairings: [], newCategories: [] })).rejects.toMatchObject({ status: 409 })
 
   const { version } = await find(ids.flaps)
-  const save = (alias: string) => saveAction(library, aircraft, { action: ids.flaps, details: { version, alias, description: '' } })
+  const save = (alias: string) => saveAction(library, aircraft, { action: ids.flaps, details: { version, alias, description: [] } })
   await save('First')
   await expect(save('Second')).rejects.toMatchObject({ code: 'stale' })
+  // A change of the description alone is noticed too.
+  const current = (await find(ids.flaps)).version
+  const describe = (text: string) => saveAction(library, aircraft, { action: ids.flaps, details: { version: current, alias: 'First', description: [{ paragraph: [{ text }] }] } })
+  await describe('Newer')
+  await expect(describe('Older')).rejects.toMatchObject({ code: 'stale' })
+  expect((await find(ids.flaps)).description).toEqual([{ paragraph: [{ text: 'Newer' }] }])
   expect(await find(ids.flaps)).toMatchObject({ alias: 'First', name: 'Flaps Toggle' })
 })
 
@@ -214,7 +227,7 @@ test('an action’s details, categories and pictures are saved together or not a
   const image = { id, width: 30, height: 20, caption: '', annotations: [] }
   const parts = {
     action: ids.flaps,
-    details: { version, alias: 'Mine', description: '' },
+    details: { version, alias: 'Mine', description: [] },
     categories: { categories: chosen, previous },
     pictures: { images: [image], previous: [], uploads: [{ id, content: png(30, 20).toString('base64') }] },
   }

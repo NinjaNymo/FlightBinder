@@ -1,24 +1,29 @@
 import { NodeSelection } from '@tiptap/pm/state'
 import { Editor, EditorContent, Extension, Node, useEditor, type JSONContent } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { AtSign, Bold, Italic, List, ListOrdered } from 'lucide-react'
+import { AtSign, Bold, Italic, List, ListOrdered, Pencil } from 'lucide-react'
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { resolveReference, type Target } from '../../procedures/document.ts'
+import { choiceOf, marksLost, marksMessages, marksProblem, targetOf } from '../../cockpit/marks.ts'
+import { allPictures, chosenPicture, findPicture, firstPicture, stateOf, type PictureChoice, type Shown } from '../../cockpit/pictures.ts'
+import { expectedState, lostParts, resolveReference, type Target } from '../../procedures/document.ts'
 import type { Action } from '../../shared/dcs.ts'
-import type { Block, CockpitEntry, Content, Line, Reference } from '../../shared/procedures.ts'
-import { blocksFromDoc, blocksToDoc, lineFromDoc, lineToDoc, type Resolve } from '../lib/rich-text.ts'
+import type { Annotation, Block, CockpitEntry, Content, Line, Reference } from '../../shared/procedures.ts'
+import { blocksFromDoc, blocksToDoc, lineFromDoc, lineToDoc, mentionAttributes, type Resolve } from '../lib/rich-text.ts'
 import { cn } from '../lib/utils.ts'
+import { AnnotateMention } from './AnnotateMention.tsx'
+import { PictureSelect } from './PictureSelect.tsx'
 import { ReferenceSearch } from './ReferenceSearch.tsx'
 import { Button } from './ui/button.tsx'
 
 export type ReferenceTools = {
+  aircraftId: string
   actions: Action[]
-  content: Pick<Content, 'cockpit' | 'actionImages'>
+  content: Pick<Content, 'cockpit' | 'actionImages' | 'cockpitViews'>
   /** Lets the pilot create a cockpit item. Gives nothing if they cancel. */
   create: (kind: CockpitEntry['kind'], name: string) => Promise<{ id: string; name: string } | undefined>
 }
-export const ReferenceContext = createContext<ReferenceTools>({ actions: [], content: { cockpit: [], actionImages: [] }, create: async () => undefined })
+export const ReferenceContext = createContext<ReferenceTools>({ aircraftId: '', actions: [], content: { cockpit: [], actionImages: [] }, create: async () => undefined })
 
 /** A mention is one unit in the text. It holds the link and its current name. */
 const ReferenceNode = Node.create({
@@ -31,10 +36,11 @@ const ReferenceNode = Node.create({
     reference: { default: null, rendered: false },
     label: { default: '', rendered: false },
     missing: { default: false, rendered: false },
+    lost: { default: false, rendered: false },
   }),
   renderHTML: ({ node }) => {
-    const { reference, label, missing } = node.attrs as { reference: Reference; label: string; missing: boolean }
-    return ['span', { class: missing ? 'mention mention-missing' : 'mention', title: missing ? 'No longer available' : '' }, `${label}${reference.state ? ` → ${reference.state}` : ''}`]
+    const { reference, label, missing, lost } = node.attrs as { reference: Reference; label: string; missing: boolean; lost: boolean }
+    return ['span', { class: missing || lost ? 'mention mention-missing' : 'mention', title: missing ? 'No longer available' : lost ? 'Something chosen for this mention was removed or replaced' : '' }, `${label}${reference.state ? ` → ${reference.state}` : ''}`]
   },
   renderText: ({ node }) => node.attrs.label,
 })
@@ -64,7 +70,8 @@ type Props = Common & (
   | { kind: 'line'; value: Line; onChange: (value: Line) => void; onEnter?: () => void }
   | { kind: 'blocks'; value: Block[]; onChange: (value: Block[]) => void; onEnter?: undefined }
 )
-type Picker = { left: number; top: number; replace?: number }
+/** `host` is the window that holds the editor. The list must be inside it, because a window keeps the focus and clicks to itself. */
+type Picker = { left: number; top: number; replace?: number; host?: HTMLElement }
 
 /** Edits an instruction or the details of a step. Typing @ opens the list of items to mention. */
 export function RichTextEditor(props: Props) {
@@ -77,12 +84,23 @@ export function RichTextEditor(props: Props) {
 
   const resolve: Resolve = (reference) => {
     const target = resolveReference(reference, tools.actions, tools.content)
-    return { label: target?.name ?? reference.label, missing: !target }
+    const lost = lostParts(reference, target)
+    return { label: target?.name ?? reference.label, missing: !target, lost: lost.state || lost.picture || marksLost(reference, target), state: expectedState(reference, target) }
   }
   const [initial] = useState<JSONContent>(() => (props.kind === 'line' ? lineToDoc(props.value, resolve) : blocksToDoc(props.value, resolve)))
   const openPicker = (editor: Editor, replace?: number) => {
     const at = editor.view.coordsAtPos(editor.state.selection.from)
-    setPicker({ left: Math.min(at.left, innerWidth - 440), top: at.bottom + 340 > innerHeight ? Math.max(8, at.top - 330) : at.bottom + 6, replace })
+    const host = editor.view.dom.closest<HTMLElement>('[role=dialog]')
+    if (host) {
+      const box = host.getBoundingClientRect()
+      const below = at.bottom + 340 <= box.bottom || at.top - 330 < box.top
+      setPicker({
+        host,
+        left: Math.max(8, Math.min(at.left - box.left, host.clientWidth - 424)),
+        top: host.scrollTop - box.top + (below ? at.bottom + 6 : at.top - 330),
+        replace,
+      })
+    } else setPicker({ left: Math.min(at.left, innerWidth - 440), top: at.bottom + 340 > innerHeight ? Math.max(8, at.top - 330) : at.bottom + 6, replace })
   }
 
   const editorRef = useRef<Editor>(null)
@@ -124,7 +142,7 @@ export function RichTextEditor(props: Props) {
   }, [])
 
   function insert(item: { kind: Reference['kind']; id: string; name: string }) {
-    const attrs = { reference: { kind: item.kind, id: item.id, label: item.name }, label: item.name, missing: false }
+    const attrs = { reference: { kind: item.kind, id: item.id, label: item.name }, label: item.name, missing: false, lost: false }
     const at = picker?.replace
     setPicker(undefined)
     editor.view.focus()
@@ -139,7 +157,7 @@ export function RichTextEditor(props: Props) {
     if (!selected) return
     const { position } = selected
     editor.chain().command(({ tr }) => {
-      tr.setNodeMarkup(position, undefined, { ...tr.doc.nodeAt(position)!.attrs, reference })
+      tr.setNodeMarkup(position, undefined, mentionAttributes(reference, resolve))
       tr.setSelection(NodeSelection.create(tr.doc, position))
       return true
     }).run()
@@ -169,6 +187,7 @@ export function RichTextEditor(props: Props) {
       {selected && (
         <MentionOptions
           key={selected.position}
+          aircraftId={tools.aircraftId}
           reference={selected.reference}
           target={target}
           onChange={change}
@@ -177,7 +196,7 @@ export function RichTextEditor(props: Props) {
         />
       )}
       {picker && createPortal(
-        <div className="fixed inset-0 z-50" onMouseDown={(event) => { if (event.target === event.currentTarget) cancel() }}>
+        <div className={cn('inset-0 z-50', picker.host ? 'absolute' : 'fixed')} onMouseDown={(event) => { if (event.target === event.currentTarget) cancel() }}>
           <div role="dialog" aria-label="Insert reference" className="absolute w-[26rem] rounded-lg border border-line bg-panel p-2 shadow-2xl" style={{ left: picker.left, top: picker.top }}>
             <ReferenceSearch
               actions={tools.actions}
@@ -188,17 +207,49 @@ export function RichTextEditor(props: Props) {
             />
           </div>
         </div>,
-        document.body,
+        picker.host ?? document.body,
       )}
     </div>
   )
 }
 
-function MentionOptions({ reference, target, onChange, onReplace, onRemove }: { reference: Reference; target?: Target; onChange: (reference: Reference) => void; onReplace: () => void; onRemove: () => void }) {
-  const lost = reference.image && !target?.images.some(({ id }) => id === reference.image)
-  const set = (part: { state?: string; image?: string }) => {
-    const { state, image, ...rest } = { ...reference, ...part }
-    onChange({ ...rest, ...(state && { state }), ...(image && { image }) })
+function MentionOptions({ aircraftId, reference, target, onChange, onReplace, onRemove }: { aircraftId: string; reference: Reference; target?: Target; onChange: (reference: Reference) => void; onReplace: () => void; onRemove: () => void }) {
+  const lost = lostParts(reference, target)
+  const states = target?.states ?? []
+  const choice = chosenPicture(reference)
+  const [annotating, setAnnotating] = useState(false)
+  const { marks } = reference
+  const problem = marksProblem(reference, target)
+  // Marks on another picture are dealt with first, so they are never replaced or moved unnoticed.
+  const blocked = !!problem && problem !== 'outside'
+  const closeUps = target?.closeUps ?? []
+  /** The picture that reading shows for this mention. Nothing if the chosen one is not available. */
+  const shown = !target || reference.kind !== 'cockpit' ? undefined
+    : choice ? findPicture(choice, allPictures(target), closeUps) : firstPicture(target, closeUps, stateOf(states, reference))
+  const set = (part: Partial<Pick<Reference, 'state' | 'stateId' | 'image' | 'region' | 'marks'>>) => {
+    const { state, stateId, image, region, marks: own, ...rest } = { ...reference, ...part }
+    onChange({ ...rest, ...(state && { state }), ...(stateId && { stateId }), ...(image && { image }), ...(region && { region }), ...(own && { marks: own }) })
+  }
+  /** Shows exactly this picture from now on, even if the entry gets another default. */
+  const pin = (picture: PictureChoice) => ('image' in picture ? { image: picture.image, region: undefined } : { image: undefined, region: picture.region })
+  function annotate(picture: Shown, annotations: Annotation[]) {
+    const at = targetOf(picture)
+    set({ ...pin(choiceOf(at)), marks: annotations.length ? { target: at, annotations } : undefined })
+  }
+  function setState(id: string) {
+    const state = states.find((item) => item.id === id)
+    // Without a named state, its text stays as the start of the pilot's own.
+    if (!state) set({ stateId: undefined })
+    // A picture chosen before may show another state.
+    else set({ stateId: state.id, state: state.name, image: undefined, region: undefined })
+  }
+  function setPicture(picture?: PictureChoice) {
+    const image = picture && 'image' in picture ? picture.image : undefined
+    const region = picture && 'region' in picture ? picture.region : undefined
+    // Choosing a picture first also fills in the state it shows.
+    const named = states.find((state) => state.images.some(({ id }) => id === image))
+    const shown = named ? { stateId: named.id, state: named.name } : { state: target?.images.find(({ id }) => id === image)?.state }
+    set({ image, region, ...(!reference.state && !reference.stateId && shown) })
   }
   const field = 'h-8 rounded border border-line bg-canvas px-2'
   return (
@@ -207,26 +258,39 @@ function MentionOptions({ reference, target, onChange, onReplace, onRemove }: { 
         <strong>{target?.name ?? reference.label}</strong>{target?.fullName && <span className="text-muted"> · {target.fullName}</span>}
         <span className={target ? 'text-muted' : 'text-warning'}> · {target?.type ?? 'no longer available'}</span>
       </span>
-      <label className="flex items-center gap-2">Expected state
-        <input value={reference.state ?? ''} maxLength={300} placeholder="ON, 3000 RPM…" onChange={(event) => set({ state: event.target.value })} className={cn(field, 'w-36')} />
-      </label>
-      {(!!target?.images.length || lost) && (
-        <label className="flex items-center gap-2">Picture
-          <select
-            value={reference.image ?? ''}
-            onChange={(event) => {
-              const image = event.target.value
-              set({ image, state: reference.state || target?.images.find(({ id }) => id === image)?.state })
-            }}
-            className={field}
-          >
-            <option value="">None</option>
-            {lost && <option value={reference.image}>Removed picture</option>}
-            {target?.images.map((image, index) => <option key={image.id} value={image.id}>{image.state || image.caption || `Picture ${index + 1}`}</option>)}
+      {(states.length > 0 || lost.state) && (
+        <label className="flex items-center gap-2">Named state
+          <select value={reference.stateId ?? ''} onChange={(event) => setState(event.target.value)} className={cn(field, 'max-w-48')}>
+            <option value="">None, or my own text</option>
+            {lost.state && <option value={reference.stateId}>Removed: {reference.state}</option>}
+            {states.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
       )}
-      {lost && <span className="text-warning">The chosen picture was removed.</span>}
+      {!reference.stateId && (
+        <label className="flex items-center gap-2">Expected state
+          <input value={reference.state ?? ''} maxLength={300} placeholder="ON, 3000 RPM…" onChange={(event) => set({ state: event.target.value })} className={cn(field, 'w-36')} />
+        </label>
+      )}
+      {target && (allPictures(target).length > 0 || !!target.closeUps?.length || choice) && (
+        <PictureSelect
+          label="Picture" none={reference.kind === 'cockpit' ? 'Automatic' : 'None'} value={choice} closeUps={target.closeUps} onChange={setPicture}
+          groups={[{ title: 'Pictures', pictures: target.images }, ...states.map(({ name, images }) => ({ title: `State ${name}`, pictures: images }))]}
+        />
+      )}
+      {lost.state && <span className="text-warning">The chosen state was removed.</span>}
+      {lost.picture && <span className="text-warning">The chosen picture was removed.</span>}
+      {shown && !blocked && (
+        <Button variant="outline" className="h-8" title="Draw on the picture for this mention only" onClick={() => setAnnotating(true)}>
+          <Pencil aria-hidden="true" />{marks ? `Edit marks (${marks.annotations.length})` : 'Annotate for this mention'}
+        </Button>
+      )}
+      {problem && <span className="text-warning">{marksMessages[problem]}</span>}
+      {marks && problem === 'other' && <Button variant="outline" className="h-8" onClick={() => set(pin(choiceOf(marks.target)))}>Use the marked picture</Button>}
+      {marks && <Button variant="outline" className="h-8" onClick={() => set({ marks: undefined })}>Clear marks</Button>}
+      {annotating && shown && !blocked && (
+        <AnnotateMention aircraftId={aircraftId} shown={shown} annotations={marks?.annotations ?? []} onChange={(annotations) => annotate(shown, annotations)} onClose={() => setAnnotating(false)} />
+      )}
       <span className="ml-auto flex gap-2">
         <Button variant="outline" className="h-8" onClick={onReplace}>{target ? 'Replace' : 'Choose another'}</Button>
         <Button variant="outline" className="h-8" onClick={onRemove}>Remove</Button>

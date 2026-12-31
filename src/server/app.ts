@@ -1,6 +1,7 @@
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
 import { createAircraftSchema, removeAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
+import { saveCockpitViewsSchema } from '../shared/cockpit-views.ts'
 import { categoriesSaveSchema, importFilesSchema, importRequestSchema } from '../shared/dcs.ts'
 import { createHardwareSchema, removeHardwareSchema, saveHardwareSchema } from '../shared/hardware.ts'
 import { removeSchema, saveActionSchema, saveCockpitSchema, saveProcedureSchema } from '../shared/procedures.ts'
@@ -9,7 +10,7 @@ import { z } from '../shared/zod.ts'
 import { createAircraft, listAircraft, removeAircraft, renameAircraft } from './aircraft.ts'
 import { getBindings } from './bindings.ts'
 import { saveCategories } from './categories.ts'
-import { getContent, removeItem, saveAction, saveCockpit, saveProcedure } from './content.ts'
+import { getContent, removeItem, saveAction, saveCockpit, saveCockpitViews, saveProcedure } from './content.ts'
 import { acceptImport, previewImport } from './dcs-import.ts'
 import { createHardware, listHardware, removeHardware, saveHardware } from './hardware.ts'
 import { readImage } from './images.ts'
@@ -157,6 +158,9 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
       return reply.code(204).send()
     })
   }
+  app.put<AircraftParams>('/api/aircraft/:id/cockpit-views', withPictures, async (request) =>
+    saveCockpitViews(requireLibrary(), request.params.id, saveCockpitViewsSchema.parse(request.body)),
+  )
   app.put<AircraftParams>('/api/aircraft/:id/actions', withPictures, async (request, reply) => {
     await saveAction(requireLibrary(), request.params.id, saveActionSchema.parse(request.body))
     return reply.code(204).send()

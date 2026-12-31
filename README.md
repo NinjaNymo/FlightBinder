@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.2 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.4 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.1` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.4` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.1
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.4
 ```
 
 ## Network access
@@ -65,7 +65,7 @@ FlightBinder has no login. Anyone who can reach it can use it, so keep it on a t
 
 ## Update
 
-1. Read [CHANGELOG.md](CHANGELOG.md) for upgrade notes.
+1. Read [CHANGELOG.md](CHANGELOG.md) for upgrade notes. If the content format changes, stop the container and copy the content folder first. Going back to the older version needs that copy.
 2. In Unraid, change the version in **Repository** and select **Apply**. If you use `dev`, choose **Check for Updates** and then update the container.
 3. Reload the page and check the version in **Settings**.
 
@@ -82,7 +82,7 @@ FlightBinder reads copies of files that you export. It never opens or changes yo
 
 You can import again at any time, including a single device. Your aliases, descriptions, categories and pictures are kept. Binding changes made in DCS appear only after a new import.
 
-Select an action to see its bindings, cockpit pictures and the procedures that use it. The pencil opens **Edit action**, where you can give it an alias and description, choose its categories and add cockpit pictures.
+Select an action to see its bindings, cockpit pictures and the procedures that use it. The pencil opens **Edit action**, where you can give it an alias and description, choose its categories and add cockpit pictures. Type `@` in the description to mention a switch, instrument, light or display, just as in a procedure. When you read the action, select the mention to see its details, and **Back to …** to return to the action.
 
 ## Map your hardware
 
@@ -104,15 +104,24 @@ Your pictures stay on your server. FlightBinder does not detect button presses, 
 
 Open **Procedures → Create procedure** and write one step per line. Press Enter for the next step.
 
-- Type `@` to mention a DCS action, switch, instrument or light. Keep typing to search. If a cockpit item does not exist yet, create it from the same list.
-- Select a mention to give it an expected state, such as ON, and one of the item's pictures.
+- Type `@` to mention a DCS action, switch, instrument, light or display. Keep typing to search. If a cockpit item does not exist yet, create it from the same list.
+- Select a mention to say what the step expects. Choose one of the item's named states or type your own text, such as 3000 RPM. You can also choose a picture or a close-up to show. **Automatic** uses the picture of the state, or else a general picture or close-up of the item. It never picks a picture that is marked as showing another state.
+- **Annotate for this mention** draws on the picture or close-up that a cockpit mention shows, for that mention only. Two mentions of the same HUD can point at different things on the same picture. The picture itself and its own annotations stay unchanged. The marks are saved with the procedure or action, and never move to another picture.
 - **Details** holds a longer explanation, with as many lines as you need. **Add pictures** attaches screenshots, and **Annotate** draws arrows, shapes and text on them. If you want to credit someone, use the caption.
 - Drag the handle beside a step to move it, also into another section.
 - **Preview** shows the procedure as you will read it, without saving.
 
 **Learn** shows the whole procedure with your current bindings. Move with **Previous** and **Next** or the left and right arrow keys. Select a mention to see its details beside the step. **Resume** returns to the step you read last in that browser.
 
-**Cockpit Reference** holds your own switches, instruments and lights with their location, description and pictures.
+## Build your cockpit reference
+
+**Cockpit Reference** holds your own switches, instruments and lights. **Reference list** shows them by type, and **Virtual cockpit** shows them on your own screenshots.
+
+1. Open **Cockpit Reference → Virtual cockpit** and add one or more screenshots, such as one for each panel.
+2. Drag around an item to mark it, or click to repeat the last size.
+3. Choose its entry, or type a new name to create one. A new entry is saved right away. The regions are saved with **Save cockpit**.
+
+Select an item to see its details. The pencil opens its editor, where you can add a description, pictures, related actions and named states, such as ON and OFF. Everything except the name is optional. Each marked region also gives the item a close-up, so you do not need to crop pictures yourself.
 
 ## Your content
 
@@ -133,7 +142,9 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | A device is marked "Incomplete" | Only its profile was imported. Import its HTML report too. |
 | "Location not marked" | The binding is known, but its button is not marked. Add it in **Hardware → Manage devices → Edit layout**. |
 | A device shows no actions | Check **Device in DCS** in its layout, and that this aircraft's report for the device is imported. |
-| A mention is underlined in orange | The item was deleted. Edit the step, select the mention and choose another. |
+| A mention is underlined in orange | The item, or the state or picture chosen for the mention, was removed or replaced. Edit the step or description and select the mention to see which, then choose another. |
+| "The marks for this mention are on another picture" | You chose another picture after drawing. Select **Use the marked picture** to go back, or **Clear marks** to draw on the new one. |
+| "The cockpit picture was replaced after the marks …" | The marks no longer fit the new screenshot. Select **Clear marks**, then draw them again. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |
 

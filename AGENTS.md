@@ -38,7 +38,20 @@ GitHub runs `check` and `check:container` for pull requests and pushes to `maste
 
 Work on one independently testable milestone at a time, following [ROADMAP.md](ROADMAP.md). For each one, provide a plain-language pilot checklist, and report automated results, manual results and anything unverified separately. Never describe a file comparison as a DCS reload test.
 
-To publish a test image, set the version in `package.json` and `package-lock.json` (for example `0.2.0-m1`), update the documents, merge to `master`, then push the matching tag `v0.2.0-m1`. GitHub tests that revision, publishes it and moves `dev`. Published versions are never replaced, so a correction needs a new version such as `0.2.0-m1.1`. This process never changes `latest`.
+### Publishing a milestone
+
+Every major and minor milestone, such as `0.5.0-m5` and `0.5.0-m5.1`, is published separately with this procedure. These instructions grant nobody permission to publish. Only the authorized release operator does steps 2 to 6. In Claude Dev Loop, the host runs Git and the tests, and Claude only edits files.
+
+1. **Prepare.** Set the version in `package.json` and `package-lock.json`, update the documents, and pass the local checks and review. Hand over the exact list of reviewed public files, the test results, and the upgrade and rollback notes.
+2. **Commit.** Stage those files by name. Inspect `git diff --cached` and check it for private material. Commit on `master` and push normally, never with force.
+3. **Wait for Checks.** Both the `application` and `container` jobs must pass for that exact commit.
+4. **Tag.** Create an annotated tag on that commit that matches the version, such as `v0.5.0-m5`, and push only that tag.
+5. **Verify.** Follow the **Milestone image** workflow until it passes. Confirm that GHCR has the version and that `dev` points to the same image.
+6. **Report.** Give the pilot the exact image name and the rollback note. The pilot updates Unraid.
+
+Never change `latest`, and never move or replace a published tag or version. A correction needs a new version, such as `0.5.0-m5.2`.
+
+Do not wait idly for GitHub. Once the milestone is committed, independent review, QA or other authorized work can continue. Keep later changes out of the milestone's commit and tag.
 
 ## Documentation
 

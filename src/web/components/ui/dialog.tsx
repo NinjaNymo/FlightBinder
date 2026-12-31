@@ -17,6 +17,8 @@ export function Dialog({ title, description, onClose, size, children }: Props) {
         <Primitive.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Primitive.Content
           {...extra}
+          // In an open search list, Escape closes the list and not the window around it.
+          onEscapeKeyDown={(event) => { if ((event.target as HTMLElement).getAttribute?.('role') === 'combobox') event.preventDefault() }}
           className={cn('fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-panel p-6', size ? sizes[size] : 'max-w-md')}
         >
           <Primitive.Title className="pr-8 text-lg font-semibold">{title}</Primitive.Title>

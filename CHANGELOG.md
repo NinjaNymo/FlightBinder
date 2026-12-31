@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.5.0-m4.4 (test version)
+
+This version includes everything planned as 0.5.0-m4.3, which was only a local preview and is not published. Update directly from 0.5.0-m4.2.
+
+**Virtual cockpit and named states**
+
+- **Virtual cockpit:** add screenshots of the cockpit, mark switches, instruments and lights on them, and select one to see its details. The **Reference list** is still there.
+- Cockpit entries can have named states, such as ON and OFF, each with its own description and pictures. States and pictures are optional.
+- Every marked region gives its entry a close-up automatically. **Show in cockpit** shows where the item is.
+- One pencil button opens the entry editor, with tabs for General, Pictures, States and Related actions. Save applies all tabs together.
+- A step can ask for a named state and show one of the entry's pictures or a close-up. Your own text still works. Steps show when a chosen state or picture was removed.
+- From a procedure, looking at other states or at the cockpit does not change your step.
+
+**Mentions in actions, and marks for one mention**
+
+- Type `@` in an action's description to mention a switch, instrument, light or display, with a named state, your own text, and a picture or close-up. Descriptions can also use bold, italic and lists.
+- Select a mention in an action to see the item's details, then **Back to …** to return. A procedure stays at the same step.
+- **Annotate for this mention** draws on the picture or close-up of one mention only. The same picture can point at different things in each place, without another screenshot.
+- Marks stay with the picture they were drawn on. If that picture is changed, replaced or removed, you see a warning instead of marks in the wrong place.
+- Cockpit details list the actions that mention the item.
+
+Upgrade: **copy the content folder first if you may want to go back.** Stop the container, copy the folder, then change the image version. At the first start, the content is upgraded from format 3 to format 5 in one go. Each line of an action's description becomes a paragraph. Existing entries, pictures and steps are kept. 0.5.0-m4.2 and older versions refuse the upgraded content.
+
+To go back to 0.5.0-m4.2: stop the container, put your copy back in place of the content folder, set the image version to `v0.5.0-m4.2`, and start it. Anything you changed after the upgrade is not in that copy.
+
 ## 0.5.0-m4.2 (test version)
 
 - Action details show what the action does, its bindings, cockpit pictures and procedures first. Categories and the DCS ID are at the bottom.

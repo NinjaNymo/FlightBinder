@@ -1,5 +1,6 @@
+import { allPictures, chosenPicture, closeUpsOf, findPicture, type CloseUp, type PictureChoice, type State } from '../cockpit/pictures.ts'
 import type { Action } from '../shared/dcs.ts'
-import type { Block, Content, Line, Procedure, Reference, Section, Step, StepType } from '../shared/procedures.ts'
+import type { Block, Content, Line, Picture, Procedure, Reference, Section, Step, StepType } from '../shared/procedures.ts'
 
 /** Symbols and words distinguish the types without relying on colour. */
 export const stepTypes: Record<StepType, { label: string; symbol: string }> = {
@@ -89,16 +90,38 @@ const referencesInLine = (line: Line) => line.flatMap((item) => ('reference' in 
 export const referencesIn = (step: Step): Reference[] => [step.instruction, ...linesOf(step.details)].flatMap(referencesInLine)
 
 export const lineText = (line: Line) => line.map((item) => ('reference' in item ? item.reference.label : item.text)).join('')
+export const blocksText = (blocks: Block[]) => linesOf(blocks).map(lineText).join('\n')
 
-export type Target = { name: string; fullName?: string; type: string; images: Content['actionImages'][number]['images'] }
+/** The actions whose description holds a matching mention. */
+export const actionsMentioning = (actions: Action[], matches: (reference: Reference) => boolean) =>
+  actions.filter(({ description }) => linesOf(description).flatMap(referencesInLine).some(matches))
+
+export type Target = {
+  name: string
+  fullName?: string
+  type: string
+  images: Picture[]
+  states: State[]
+  /** The default picture of a cockpit entry. */
+  picture?: PictureChoice
+  /** Absent if the virtual cockpit could not be read. */
+  closeUps?: CloseUp[]
+}
 
 export const cockpitKinds = { control: 'Switch or control', instrument: 'Instrument or gauge', indicator: 'Light or indicator', display: 'Display', other: 'Other' } as const
 
 /** The item a mention points to, or undefined if it is no longer available. */
-export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, actions: Action[], content: Pick<Content, 'cockpit' | 'actionImages'>): Target | undefined {
+export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, actions: Action[], content: Pick<Content, 'cockpit' | 'actionImages' | 'cockpitViews'>): Target | undefined {
   if (reference.kind === 'cockpit') {
     const entry = content.cockpit.find(({ id }) => id === reference.id)
-    return entry && { name: entry.name, type: cockpitKinds[entry.kind], images: entry.images }
+    return entry && {
+      name: entry.name,
+      type: cockpitKinds[entry.kind],
+      images: entry.images,
+      states: entry.states,
+      picture: entry.picture,
+      closeUps: content.cockpitViews && closeUpsOf(entry.id, content.cockpitViews.views),
+    }
   }
   const action = actions.find(({ id }) => id === reference.id)
   return action && {
@@ -106,8 +129,29 @@ export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, acti
     ...(action.alias && { fullName: action.name.trim(), name: action.alias }),
     type: 'DCS action',
     images: content.actionImages.find((item) => item.action === action.id)?.images ?? [],
+    states: [],
   }
 }
+
+/** The state a mention asks for, under its current name. */
+export const expectedState = ({ state, stateId }: Pick<Reference, 'state' | 'stateId'>, target?: Target) =>
+  (stateId && target?.states.find(({ id }) => id === stateId)?.name) || state
+
+/** Which choices of a mention were removed from the item it points to. */
+export function lostParts(reference: Reference, target?: Target): { state: boolean; picture: boolean } {
+  if (!target) return { state: false, picture: false }
+  const choice = chosenPicture(reference)
+  // If the views could not be read, the region may still exist.
+  const known = choice && ('image' in choice || !!target.closeUps)
+  return {
+    state: !!reference.stateId && !target.states.some(({ id }) => id === reference.stateId),
+    picture: !!known && !findPicture(choice, allPictures(target), target.closeUps ?? []),
+  }
+}
+
+/** The procedures that ask for a named state. */
+export const usesOfState = (id: string, procedures: Content['procedures']) =>
+  procedures.filter((procedure) => stepsOf(procedure).some((step) => referencesIn(step).some(({ stateId }) => stateId === id)))
 
 /** The steps that mention an item, by procedure. */
 export function usesOf(kind: Reference['kind'], id: string, procedures: Content['procedures']) {

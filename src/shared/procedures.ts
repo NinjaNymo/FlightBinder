@@ -1,23 +1,11 @@
 import { SCHEMA_VERSION } from './aircraft.ts'
+import { cockpitViewsSchema } from './cockpit-views.ts'
 import { membershipSaveSchema, personalDetailsSchema } from './dcs.ts'
+import { annotationSchema, blockSchema, IMAGE_FILE, lineSchema, longText, shortText } from './text.ts'
 import { z } from './zod.ts'
 
 const schemaVersion = z.literal(SCHEMA_VERSION)
 const nameSchema = z.string().trim().min(1, 'Enter a name.').max(120, 'Use 120 characters or fewer.')
-const shortText = z.string().trim().max(300, 'Use 300 characters or fewer.')
-const longText = z.string().max(20_000, 'This text is too long.')
-const fraction = z.number().min(0).max(1)
-
-/** A drawing over a picture. Positions are fractions, so the picture itself stays unchanged. */
-const annotationSchema = z.strictObject({
-  type: z.enum(['arrow', 'rectangle', 'circle', 'text']),
-  x1: fraction,
-  y1: fraction,
-  x2: fraction,
-  y2: fraction,
-  color: z.string().regex(/^#[0-9a-f]{6}$/),
-  text: shortText.optional(),
-})
 
 function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id: Id, file: File) {
   const image = z.strictObject({
@@ -31,33 +19,18 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
     annotations: z.array(annotationSchema).max(100),
   })
   const images = z.array(image).max(50)
+  /** The picture to show first: a stored one, or a close-up drawn from a region of a cockpit view. A region may have been removed since. */
+  const picture = z.union([z.strictObject({ image: id }), z.strictObject({ region: z.uuid() })])
+  /** What a cockpit item can show, such as "ON". */
+  const state = z.strictObject({ id, name: nameSchema, description: longText, images, picture: picture.optional() })
 
-  const reference = z.strictObject({
-    kind: z.enum(['action', 'cockpit']),
-    id: z.string().min(1).max(300),
-    /** Last known name, shown if the item is no longer available. */
-    label: z.string().max(500),
-    /** The state the pilot should see or set at this step. */
-    state: shortText.optional(),
-    /** The picture of the referenced item that shows it. */
-    image: z.uuid().optional(),
-  })
-  const inline = z.union([
-    z.strictObject({ text: longText, bold: z.literal(true).optional(), italic: z.literal(true).optional() }),
-    z.strictObject({ reference }),
-  ])
-  const line = z.array(inline).max(500)
-  const block = z.union([
-    z.strictObject({ paragraph: line }),
-    z.strictObject({ list: z.enum(['bullet', 'numbered']), items: z.array(line).max(200) }),
-  ])
   const step = z.strictObject({
     id,
     type: z.enum(['instruction', 'verification', 'information', 'warning', 'conditional']),
     learningOnly: z.boolean(),
     /** Short text for learning mode and the in-flight checklist. */
-    instruction: line,
-    details: z.array(block).max(200),
+    instruction: lineSchema,
+    details: z.array(blockSchema).max(200),
     images,
   })
   const section = z.strictObject({ id, name: z.string().trim().max(120, 'Use 120 characters or fewer.'), steps: z.array(step).max(500) })
@@ -73,11 +46,12 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
       images,
       /** DCS actions that operate it. */
       actions: z.array(z.string().max(300)).max(50),
+      states: z.array(state).max(50).default([]),
+      picture: picture.optional(),
     },
   }
 }
 
-const IMAGE_FILE = /^[0-9a-f-]{36}\.(png|jpg|webp)$/
 const stored = contentSchemas(z.uuid(), z.string().regex(IMAGE_FILE))
 /** New parts carry a temporary identifier, and new pictures have no file yet. The server completes both. */
 const draft = contentSchemas(z.string().regex(/^(new-\d+|[0-9a-f-]{36})$/), z.string().regex(IMAGE_FILE).optional())
@@ -99,6 +73,8 @@ export const cockpitEntrySchema = cockpitFileSchema.omit({ schemaVersion: true }
 export const contentSchema = z.object({
   procedures: z.array(procedureSchema),
   cockpit: z.array(cockpitEntrySchema),
+  /** Absent if the file could not be read. It must then not be replaced. */
+  cockpitViews: cockpitViewsSchema.optional(),
   actionImages: z.array(z.object({ action: z.string(), images: stored.images })),
   problems: z.array(z.object({ file: z.string(), problem: z.string() })),
 })
@@ -133,4 +109,4 @@ export type Block = Step['details'][number]
 export type Reference = Extract<Inline, { reference: unknown }>['reference']
 export type CockpitEntry = z.infer<typeof saveCockpitSchema>['entry']
 export type Picture = CockpitEntry['images'][number]
-export type Annotation = z.infer<typeof annotationSchema>
+export type { Annotation } from './text.ts'

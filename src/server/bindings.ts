@@ -10,7 +10,7 @@ import { RequestProblem } from './problem.ts'
 import { formatJson, type FileChange } from './storage/files.ts'
 import type { Library } from './storage/library.ts'
 
-const personalVersion = (alias = '', description = '') =>
+const personalVersion = (alias = '', description: Action['description'] = []) =>
   createHash('sha256').update(JSON.stringify([alias, description])).digest('hex')
 
 /** A stored report in the form used for comparison. It covers the whole catalogue. */
@@ -44,7 +44,7 @@ function resolve(data: DcsData): Bindings {
       }
       for (const combo of entry?.removed ?? []) removed.push({ ...combo, device: device.id })
     }
-    const { alias = '', description = '' } = personal.get(action.id) ?? {}
+    const { alias = '', description = [] } = personal.get(action.id) ?? {}
     return {
       id: action.id,
       name: action.name,
@@ -88,7 +88,7 @@ export function personalDetailsChange(aircraft: string, { personal }: DcsData, i
     throw new RequestProblem(409, 'stale', 'These details were changed somewhere else.')
   }
   const actions = personal.actions.filter((item) => item.id !== id)
-  if (alias || description) actions.push({ id, ...(alias && { alias }), ...(description && { description }) })
+  if (alias || description.length) actions.push({ id, ...(alias && { alias }), ...(description.length > 0 && { description }) })
   actions.sort((a, b) => byText(a.id, b.id))
   return { path: `aircraft/${aircraft}/actions.json`, content: formatJson(personalActionsFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })) }
 }

@@ -14,7 +14,8 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
 | `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
 | `src/procedures` | Changes to a procedure and lookup of its references. Pure functions. |
-| `src/server/content.ts` | Procedures, cockpit entries, and saving everything the pilot adds to an action as one change |
+| `src/cockpit` | Drawing regions on cockpit views, choosing the picture or close-up to show, and matching a mention's marks to it. Pure functions. |
+| `src/server/content.ts` | Procedures, cockpit entries, cockpit views, and saving everything the pilot adds to an action as one change |
 | `src/server/images.ts` | Checking, serving and removing pictures |
 | `src/server/hardware.ts` | Device layouts and pictures |
 | `src/server/categories.ts` | Category editing |
@@ -29,7 +30,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `tests` | Unit and browser tests with generated data |
 | `scripts` | Check commands |
 
-`src/shared/procedures.ts` is the one definition of the procedure format.
+`src/shared/procedures.ts` is the one definition of the procedure and cockpit entry formats, and `src/shared/cockpit-views.ts` of the virtual cockpit. Both procedures and action descriptions use the text and mentions in `src/shared/text.ts`.
 
 ## Startup
 
@@ -60,6 +61,16 @@ The stored text is a small format of its own, not the editor's. `src/web/lib/ric
 
 The server returns everything written for an aircraft in one response. After any save, open views load the newest content.
 
+## Cockpit
+
+All cockpit views are edited as one draft and saved together. Entries are separate files, so one created from a region or a procedure is saved at once, independently of that draft.
+
+The picture shown first is the one chosen for the step, then the state's, then the entry's, then a close-up. A named state skips entry pictures that belong to or are tagged with another state, and may end up without a picture. `src/cockpit/pictures.ts` holds this order. A mention stores the identifier of a named state together with its last known text, so it stays readable if the state is removed.
+
+A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, and for a close-up only while its view still uses the same file. Otherwise the reader and editor say why they are missing.
+
+A cockpit item opened from an action's description replaces the action inside its panel. The address does not change, so the page behind it, such as a procedure, keeps its position.
+
 ## Views and tabs
 
 While an editor has unsaved changes, leaving it needs confirmation.
@@ -86,6 +97,10 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | Lua profiles are read by a small data parser | No Lua code can run and no Lua dependency is needed. |
 | Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for these file sizes. |
 | Procedures are edited with Tiptap | Mentions behave as single units in the text, and typing, undo and pasting are reliable. It roughly doubles the size of the web app, which is loaded only from the local server. |
+| Close-ups are drawn from the view's picture, never stored | They follow every change to a region and need no extra files. The browser loads the whole picture to show a part of it. |
+| Marks for one mention are stored in the mention | They are saved, cancelled and deleted with its text, and the shared picture is never touched. The same marks in two places must be drawn twice. |
+| Marks on a close-up are positions on the whole view picture | They stay on the same spot when a region is moved or resized, but may then lie outside the close-up, which is reported. |
+| Regions, states and pictures can be removed while a step uses them | Nothing blocks editing the cockpit. Steps mark what is no longer available instead. |
 | There is no source library | A picture's caption can hold a credit. A separate library made the step editor harder to use. |
 | Typing `@` opens a list with its own search field | Names with spaces work, and items can be created from it without disturbing the sentence. |
 | Pictures are recognised by their content, and SVG is refused | An SVG can contain scripts. Pictures are stored unchanged and served with a fixed type. |
