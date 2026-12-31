@@ -158,8 +158,9 @@ test('edits categories and an action’s groups', async ({ page, app }) => {
   await expect(dialog).toBeHidden()
 
   await page.getByRole('button', { name: 'Flaps Toggle' }).click()
-  await details(page).getByRole('button', { name: 'Choose categories' }).click()
-  const choose = page.getByRole('dialog', { name: 'Choose categories' })
+  await details(page).getByRole('button', { name: 'Edit action' }).click()
+  const choose = page.getByRole('dialog', { name: 'Edit action' })
+  await choose.getByRole('tab', { name: 'Categories' }).click()
   await choose.getByRole('checkbox', { name: 'Mine' }).check()
   await choose.getByRole('button', { name: 'Save' }).click()
   await expect(details(page)).toContainText('Mine')

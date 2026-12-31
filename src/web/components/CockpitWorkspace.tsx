@@ -266,34 +266,3 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, onClo
     </Dialog>
   )
 }
-
-/** Pictures that show where an action is in the cockpit, or what it changes. */
-export function ActionPicturesDialog({ aircraftId, actionId, name, content, onClose }: { aircraftId: string; actionId: string; name: string; content: Content; onClose: () => void }) {
-  const [previous] = useState(() => content.actionImages.find((item) => item.action === actionId)?.images ?? [])
-  const [images, setImages] = useState<Picture[]>(previous)
-  const [leaving, setLeaving] = useState(false)
-  const [problem, setProblem] = useState<string>()
-  const next = useRef(1)
-  const drafts = usePictureDrafts(aircraftId, () => `new-${next.current++}`)
-  const changed = JSON.stringify(images) !== JSON.stringify(previous)
-  const close = () => (changed && !leaving ? setLeaving(true) : onClose())
-  return (
-    <Dialog title="Cockpit pictures" description={name} size="wide" onClose={close}>
-      <PictureListEditor pictures={images} onChange={setImages} drafts={drafts} />
-      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
-      {leaving ? (
-        <div className="mt-6"><Notice title="Discard your changes?">
-          <div className="mt-3 flex gap-2">
-            <Button variant="outline" autoFocus onClick={() => setLeaving(false)}>Keep editing</Button>
-            <Button variant="danger" onClick={onClose}>Discard</Button>
-          </div>
-        </Notice></div>
-      ) : (
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button disabled={!changed} onClick={() => void api.saveActionImages(aircraftId, { action: actionId, images, previous, uploads: drafts.uploadsFor(images) }).then(onClose, (error) => setProblem(messageOf(error)))}>Save pictures</Button>
-        </div>
-      )}
-    </Dialog>
-  )
-}

@@ -129,7 +129,6 @@ export type Binding = Action['bindings'][number]
 export type Device = Bindings['devices'][number]
 
 export const personalDetailsSchema = z.strictObject({
-  action: z.string(),
   version: z.string(),
   alias: z.string().trim().max(80, 'Use 80 characters or fewer for the alias.'),
   description: z.string().trim().max(5000, 'Use 5,000 characters or fewer for the description.'),
@@ -149,7 +148,6 @@ export const categoriesSaveSchema = z.strictObject({
     .max(200),
 })
 export const membershipSaveSchema = z.strictObject({
-  action: z.string(),
   categories: z.array(z.uuid()),
   /** What the pilot saw, to detect stale edits. */
   previous: z.array(z.uuid()),

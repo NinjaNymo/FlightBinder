@@ -1,9 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { categoriesFileSchema, type Categories, type categoriesSaveSchema, type membershipSaveSchema } from '../shared/dcs.ts'
 import type { z } from '../shared/zod.ts'
-import { byText, readDcsData } from './dcs-store.ts'
+import { byText, readDcsData, type DcsData } from './dcs-store.ts'
 import { RequestProblem } from './problem.ts'
-import { formatJson, writeFileSafely } from './storage/files.ts'
+import { formatJson, writeFileSafely, type FileChange } from './storage/files.ts'
 import type { Library } from './storage/library.ts'
 
 export const categoriesVersion = ({ categories }: Categories) => createHash('sha256').update(JSON.stringify(categories)).digest('hex')
@@ -33,17 +33,14 @@ export function saveCategories(library: Library, aircraft: string, input: z.infe
   })
 }
 
-export function saveMembership(library: Library, aircraft: string, input: z.infer<typeof membershipSaveSchema>): Promise<void> {
-  return library.change(async () => {
-    const { catalogue, categories: stored } = await readDcsData(library, aircraft)
-    if (!catalogue.actions.some(({ id }) => id === input.action)) throw new RequestProblem(404, 'not-found', 'This action is no longer in the catalogue.')
-    const current = stored.memberships.find(({ action }) => action === input.action)?.categories ?? []
-    const known = new Set(stored.categories.map(({ id }) => id))
-    const same = current.length === input.previous.length && current.every((id) => input.previous.includes(id))
-    if (!same || !input.categories.every((id) => known.has(id))) throw new RequestProblem(409, 'stale', 'The categories were changed somewhere else.')
-    const memberships = stored.memberships.filter(({ action }) => action !== input.action)
-    memberships.push({ action: input.action, categories: [...new Set(input.categories)] })
-    memberships.sort((a, b) => byText(a.action, b.action))
-    await save(library, aircraft, { ...stored, memberships })
-  })
+/** The file that changes when an action's groups change. */
+export function membershipChange(aircraft: string, { categories: stored }: DcsData, action: string, input: z.infer<typeof membershipSaveSchema>): FileChange {
+  const current = stored.memberships.find((item) => item.action === action)?.categories ?? []
+  const known = new Set(stored.categories.map(({ id }) => id))
+  const same = current.length === input.previous.length && current.every((id) => input.previous.includes(id))
+  if (!same || !input.categories.every((id) => known.has(id))) throw new RequestProblem(409, 'stale', 'The categories were changed somewhere else.')
+  const memberships = stored.memberships.filter((item) => item.action !== action)
+  memberships.push({ action, categories: [...new Set(input.categories)] })
+  memberships.sort((a, b) => byText(a.action, b.action))
+  return { path: `aircraft/${aircraft}/categories.json`, content: formatJson(categoriesFileSchema.parse({ ...stored, memberships })) }
 }

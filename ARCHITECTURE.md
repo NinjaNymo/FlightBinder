@@ -14,12 +14,12 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
 | `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
 | `src/procedures` | Changes to a procedure and lookup of its references. Pure functions. |
-| `src/server/content.ts` | Procedures, cockpit entries and action pictures |
+| `src/server/content.ts` | Procedures, cockpit entries, and saving everything the pilot adds to an action as one change |
 | `src/server/images.ts` | Checking, serving and removing pictures |
 | `src/server/hardware.ts` | Device layouts and pictures |
 | `src/server/categories.ts` | Category editing |
 | `src/server/dcs-import.ts` | Import preview and acceptance |
-| `src/server/bindings.ts` | Resolves current bindings and saves personal action details |
+| `src/server/bindings.ts` | Resolves current bindings, aliases and descriptions |
 | `src/server/dcs-store.ts` | Reads the stored DCS data |
 | `src/server/aircraft.ts` | Aircraft records and stale-edit detection |
 | `src/server/request-guard.ts` | Approved addresses and same-origin writes |

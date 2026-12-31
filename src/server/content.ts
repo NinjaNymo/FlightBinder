@@ -4,10 +4,12 @@ import { readdir, readFile, rm } from 'node:fs/promises'
 import { SCHEMA_VERSION } from '../shared/aircraft.ts'
 import {
   actionImagesFileSchema, cockpitFileSchema, procedureFileSchema,
-  type Content, type Picture, type Procedure, type saveActionImagesSchema, type saveCockpitSchema, type saveProcedureSchema, type Upload,
+  type Content, type Picture, type Procedure, type SaveAction, type saveCockpitSchema, type saveProcedureSchema, type Upload,
 } from '../shared/procedures.ts'
 import { z } from '../shared/zod.ts'
-import { byText } from './dcs-store.ts'
+import { personalDetailsChange } from './bindings.ts'
+import { membershipChange } from './categories.ts'
+import { byText, readDcsData } from './dcs-store.ts'
 import { readUploads, removeImages } from './images.ts'
 import { RequestProblem } from './problem.ts'
 import { formatJson, type FileChange } from './storage/files.ts'
@@ -160,25 +162,40 @@ export function removeItem(library: Library, aircraft: string, collection: Colle
   })
 }
 
-export function saveActionImages(library: Library, aircraft: string, input: z.infer<typeof saveActionImagesSchema>): Promise<void> {
+/** The files that change with an action's pictures, and the pictures that are no longer needed afterwards. */
+async function actionPictureChanges(library: Library, aircraft: string, action: string, input: NonNullable<SaveAction['pictures']>) {
+  const stored = await readActionImages(library, aircraft)
+  const current = stored.find((item) => item.action === action)?.images ?? []
+  if (JSON.stringify(actionImagesFileSchema.shape.actions.element.shape.images.parse(input.previous)) !== JSON.stringify(current)) {
+    throw new RequestProblem(409, 'stale', 'These pictures were changed somewhere else.')
+  }
+  const before = filesOf(current)
+  const files = new Set<string>()
+  const uploads = readUploads(input.uploads)
+  const images = complete(input.images, uploads, before, files, input.images)
+  requireUniqueIds(images)
+  const actions = stored.filter((item) => item.action !== action)
+  if (images.length) actions.push({ action, images: images as typeof current })
+  actions.sort((a, b) => byText(a.action, b.action))
+  const changes: FileChange[] = [...uploads.values()].filter(({ file }) => files.has(file)).map(({ file, bytes }) => ({ path: `aircraft/${aircraft}/images/${file}`, content: bytes }))
+  changes.push({ path: `aircraft/${aircraft}/action-images.json`, content: formatJson(actionImagesFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })) })
+  return { changes, unused: [...before].filter((file) => !files.has(file)) }
+}
+
+/** Saves an action's alias, description, categories and pictures as one change. If any part is refused, nothing is saved. */
+export function saveAction(library: Library, aircraft: string, { action, details, categories, pictures }: SaveAction): Promise<void> {
   return library.change(async () => {
     await requireAircraft(library, aircraft)
-    const stored = await readActionImages(library, aircraft)
-    const current = stored.find(({ action }) => action === input.action)?.images ?? []
-    if (JSON.stringify(actionImagesFileSchema.shape.actions.element.shape.images.parse(input.previous)) !== JSON.stringify(current)) {
-      throw new RequestProblem(409, 'stale', 'These pictures were changed somewhere else.')
+    const changes: FileChange[] = []
+    if (details || categories) {
+      const data = await readDcsData(library, aircraft)
+      if (!data.catalogue.actions.some(({ id }) => id === action)) throw new RequestProblem(404, 'not-found', 'This action is no longer in the catalogue.')
+      if (details) changes.push(personalDetailsChange(aircraft, data, action, details))
+      if (categories) changes.push(membershipChange(aircraft, data, action, categories))
     }
-    const before = filesOf(current)
-    const files = new Set<string>()
-    const uploads = readUploads(input.uploads)
-    const images = complete(input.images, uploads, before, files, input.images)
-    requireUniqueIds(images)
-    const actions = stored.filter(({ action }) => action !== input.action)
-    if (images.length) actions.push({ action: input.action, images: images as typeof current })
-    actions.sort((a, b) => byText(a.action, b.action))
-    const changes: FileChange[] = [...uploads.values()].filter(({ file }) => files.has(file)).map(({ file, bytes }) => ({ path: `aircraft/${aircraft}/images/${file}`, content: bytes }))
-    changes.push({ path: `aircraft/${aircraft}/action-images.json`, content: formatJson(actionImagesFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })) })
-    await library.commit(changes)
-    await removeImages(library, ['aircraft', aircraft], [...before].filter((file) => !files.has(file)))
+    const images = pictures && (await actionPictureChanges(library, aircraft, action, pictures))
+    if (images) changes.push(...images.changes)
+    if (changes.length) await library.commit(changes)
+    if (images) await removeImages(library, ['aircraft', aircraft], images.unused)
   })
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0-m4.2 (test version)
+
+- Action details show what the action does, its bindings, cockpit pictures and procedures first. Categories and the DCS ID are at the bottom.
+- One pencil button opens **Edit action**, with tabs for the alias and description, the categories and the cockpit pictures. Save applies all tabs together, and Cancel discards them all.
+- Cockpit reference is hidden for actions that have no pictures or cockpit entries.
+
+Upgrade: change the image version. The stored content is unchanged, so 0.5.0-m4.1 can still open it.
+
 ## 0.5.0-m4.1 (test version)
 
 - A step has one **Details** field instead of an explanation and personal notes. It is always visible in the step you edit and shows several lines.

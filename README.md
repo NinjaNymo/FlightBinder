@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.1 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.2 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -80,7 +80,9 @@ FlightBinder reads copies of files that you export. It never opens or changes yo
 3. In FlightBinder, select the aircraft, open **Actions & Bindings → Import** and choose all the files together.
 4. Check the review. If a profile matches exactly one device, that device is suggested. Confirm and select **Import**.
 
-You can import again at any time, including a single device. Your aliases and descriptions are kept. Binding changes made in DCS appear only after a new import.
+You can import again at any time, including a single device. Your aliases, descriptions, categories and pictures are kept. Binding changes made in DCS appear only after a new import.
+
+Select an action to see its bindings, cockpit pictures and the procedures that use it. The pencil opens **Edit action**, where you can give it an alias and description, choose its categories and add cockpit pictures.
 
 ## Map your hardware
 

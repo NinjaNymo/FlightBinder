@@ -1,9 +1,9 @@
 import { aircraftListSchema, aircraftSchema, apiErrorSchema, type Aircraft } from '../shared/aircraft.ts'
-import { bindingsSchema, importPreviewSchema, type Action, type ImportRequest } from '../shared/dcs.ts'
+import { bindingsSchema, importPreviewSchema, type ImportRequest } from '../shared/dcs.ts'
 import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
 import {
   cockpitEntrySchema, contentSchema, procedureSchema,
-  type CockpitEntry, type Picture, type Procedure, type Upload,
+  type CockpitEntry, type Procedure, type SaveAction, type Upload,
 } from '../shared/procedures.ts'
 import { statusSchema } from '../shared/status.ts'
 
@@ -51,12 +51,8 @@ export const api = {
     aircraftSchema.parse(await request(`/api/aircraft/${id}`, 'PUT', { name, version })),
   removeAircraft: ({ id, version }: Aircraft) => request(`/api/aircraft/${id}`, 'DELETE', { version }),
   bindings: async (aircraft: string) => bindingsSchema.parse(await request(`/api/aircraft/${aircraft}/bindings`)),
-  saveActionDetails: (aircraft: string, action: Pick<Action, 'id' | 'version'>, alias: string, description: string) =>
-    request(`/api/aircraft/${aircraft}/action-details`, 'PUT', { action: action.id, version: action.version, alias, description }),
   saveCategories: (aircraft: string, version: string, categories: { id?: string; name: string; color: string }[]) =>
     request(`/api/aircraft/${aircraft}/categories`, 'PUT', { version, categories }),
-  saveMembership: (aircraft: string, action: string, categories: string[], previous: string[]) =>
-    request(`/api/aircraft/${aircraft}/memberships`, 'PUT', { action, categories, previous }),
   hardware: async () => hardwareListSchema.parse(await request('/api/hardware')),
   createHardware: async (name: string, dcsDevice?: string) => hardwareDeviceSchema.parse(await request('/api/hardware', 'POST', { name, dcsDevice })),
   saveHardware: (id: string, content: SaveHardware) => request(`/api/hardware/${id}`, 'PUT', content),
@@ -68,8 +64,7 @@ export const api = {
     cockpitEntrySchema.parse(await request(`/api/aircraft/${aircraft}/cockpit${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
   removeItem: (aircraft: string, collection: 'procedures' | 'cockpit', { id, version }: { id: string; version: string }) =>
     request(`/api/aircraft/${aircraft}/${collection}/${id}`, 'DELETE', { version }),
-  saveActionImages: (aircraft: string, body: { action: string; images: Picture[]; previous: Picture[]; uploads: Upload[] }) =>
-    request(`/api/aircraft/${aircraft}/action-images`, 'PUT', body),
+  saveAction: (aircraft: string, body: SaveAction) => request(`/api/aircraft/${aircraft}/actions`, 'PUT', body),
   previewImport: async (aircraft: string, files: ImportRequest['files']) =>
     importPreviewSchema.parse(await request(`/api/aircraft/${aircraft}/import-preview`, 'POST', { files })),
   acceptImport: (aircraft: string, content: ImportRequest) => request(`/api/aircraft/${aircraft}/import`, 'POST', content),

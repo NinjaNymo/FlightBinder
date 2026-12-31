@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import type { Action, Bindings } from '../../shared/dcs.ts'
+import type { Bindings } from '../../shared/dcs.ts'
 import { api, ApiError, messageOf } from '../api.ts'
 import { Notice } from './Notice.tsx'
 import { Button } from './ui/button.tsx'
@@ -83,38 +83,8 @@ export function EditCategoriesDialog({ aircraftId, data, refresh, onClose }: { a
   )
 }
 
-export function ChooseCategoriesDialog({ aircraftId, data, action, refresh, onClose }: { aircraftId: string; data: Bindings; action: Action; refresh: Refresh; onClose: () => void }) {
-  const [previous] = useState(action.categories)
-  const [chosen, setChosen] = useState(action.categories)
-  const [problem, setProblem] = useState<string>()
-  async function save() {
-    try {
-      await api.saveMembership(aircraftId, action.id, chosen, previous)
-      await refresh().catch(() => {})
-      onClose()
-    } catch (error) {
-      setProblem(messageOf(error))
-    }
-  }
-  return (
-    <Dialog title="Choose categories" description={action.name} onClose={onClose}>
-      <div className="max-h-[45dvh] overflow-y-auto">
-        {data.categories.map((category) => (
-          <label key={category.id} className="flex cursor-pointer items-center gap-3 rounded px-2 py-1.5 hover:bg-raised">
-            <input type="checkbox" checked={chosen.includes(category.id)} onChange={(event) => setChosen(event.target.checked ? [...chosen, category.id] : chosen.filter((id) => id !== category.id))} />
-            <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: category.color }} />
-            {category.name}
-          </label>
-        ))}
-      </div>
-      {!data.categories.length && <p className="text-muted">There are no categories yet. Add one under Edit categories.</p>}
-      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem} Close this window and open it again.</p>}
-      <Footer canSave onCancel={onClose} onSave={() => void save()} />
-    </Dialog>
-  )
-}
-
-function Footer(props: { leaving?: boolean; canSave: boolean; onStay?: () => void; onDiscard?: () => void; onCancel: () => void; onSave: () => void }) {
+/** The end of an editing window. With unsaved changes, leaving asks first. */
+export function Footer(props: { leaving: boolean; canSave: boolean; saveLabel?: string; onStay: () => void; onDiscard: () => void; onCancel: () => void; onSave: () => void }) {
   if (props.leaving) {
     return (
       <div className="mt-6">
@@ -130,7 +100,7 @@ function Footer(props: { leaving?: boolean; canSave: boolean; onStay?: () => voi
   return (
     <div className="mt-6 flex justify-end gap-2">
       <Button variant="outline" onClick={props.onCancel}>Cancel</Button>
-      <Button disabled={!props.canSave} onClick={props.onSave}>Save</Button>
+      <Button disabled={!props.canSave} onClick={props.onSave}>{props.saveLabel ?? 'Save'}</Button>
     </div>
   )
 }

@@ -3,8 +3,10 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { formatCombo } from '../../src/dcs/combos.ts'
 import { createAircraft } from '../../src/server/aircraft.ts'
+import { png } from '../support/images.ts'
 import { createApp } from '../../src/server/app.ts'
-import { getBindings, savePersonalDetails } from '../../src/server/bindings.ts'
+import { getBindings } from '../../src/server/bindings.ts'
+import { getContent, saveAction } from '../../src/server/content.ts'
 import { acceptImport, previewImport } from '../../src/server/dcs-import.ts'
 import { openLibrary, type Library } from '../../src/server/storage/library.ts'
 import {
@@ -81,7 +83,7 @@ test('a preview changes nothing', async () => {
 test('repeating an import creates no duplicates and keeps personal details', async () => {
   await importFiles(all())
   const { version } = await find(ids.flaps)
-  await savePersonalDetails(library, aircraft, { action: ids.flaps, version, alias: 'Flaps', description: 'Mine' })
+  await saveAction(library, aircraft, { action: ids.flaps, details: { version, alias: 'Flaps', description: 'Mine' } })
   const before = await getBindings(library, aircraft)
   const preview = await importFiles(all())
   expect(preview.devices.map((device) => device.status)).toEqual(['unchanged', 'unchanged', 'unchanged'])
@@ -197,10 +199,34 @@ test('refuses an import reviewed against older content, and stale personal detai
   await expect(acceptImport(library, aircraft, { files: uploads, basis, pairings: [], newCategories: [] })).rejects.toMatchObject({ status: 409 })
 
   const { version } = await find(ids.flaps)
-  const save = (alias: string) => savePersonalDetails(library, aircraft, { action: ids.flaps, version, alias, description: '' })
+  const save = (alias: string) => saveAction(library, aircraft, { action: ids.flaps, details: { version, alias, description: '' } })
   await save('First')
   await expect(save('Second')).rejects.toMatchObject({ code: 'stale' })
   expect(await find(ids.flaps)).toMatchObject({ alias: 'First', name: 'Flaps Toggle' })
+})
+
+test('an action’s details, categories and pictures are saved together or not at all', async () => {
+  await importFiles(all())
+  const { version, categories: previous } = await find(ids.flaps)
+  const { categories } = await getBindings(library, aircraft)
+  const chosen = categories.map(({ id }) => id)
+  const id = 'new-1'
+  const image = { id, width: 30, height: 20, caption: '', annotations: [] }
+  const parts = {
+    action: ids.flaps,
+    details: { version, alias: 'Mine', description: '' },
+    categories: { categories: chosen, previous },
+    pictures: { images: [image], previous: [], uploads: [{ id, content: png(30, 20).toString('base64') }] },
+  }
+  const before = await folder.snapshot()
+  await expect(saveAction(library, aircraft, { ...parts, details: { ...parts.details, version: 'old' } })).rejects.toMatchObject({ code: 'stale' })
+  await expect(saveAction(library, aircraft, { ...parts, categories: { categories: chosen, previous: [] } })).rejects.toMatchObject({ code: 'stale' })
+  await expect(saveAction(library, aircraft, { ...parts, pictures: { ...parts.pictures, uploads: [] } })).rejects.toMatchObject({ code: 'missing-image' })
+  expect(await folder.snapshot()).toEqual(before)
+
+  await saveAction(library, aircraft, parts)
+  expect(await find(ids.flaps)).toMatchObject({ alias: 'Mine', categories: chosen })
+  expect((await getContent(library, aircraft)).actionImages).toMatchObject([{ action: ids.flaps, images: [{ width: 30 }] }])
 })
 
 test('import requests need the interface, and the library survives a reopening', async () => {

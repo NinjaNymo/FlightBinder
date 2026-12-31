@@ -1,15 +1,15 @@
 import fastifyStatic from '@fastify/static'
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify'
 import { createAircraftSchema, removeAircraftSchema, updateAircraftSchema } from '../shared/aircraft.ts'
-import { categoriesSaveSchema, importFilesSchema, importRequestSchema, membershipSaveSchema, personalDetailsSchema } from '../shared/dcs.ts'
+import { categoriesSaveSchema, importFilesSchema, importRequestSchema } from '../shared/dcs.ts'
 import { createHardwareSchema, removeHardwareSchema, saveHardwareSchema } from '../shared/hardware.ts'
-import { removeSchema, saveActionImagesSchema, saveCockpitSchema, saveProcedureSchema } from '../shared/procedures.ts'
+import { removeSchema, saveActionSchema, saveCockpitSchema, saveProcedureSchema } from '../shared/procedures.ts'
 import type { Status } from '../shared/status.ts'
 import { z } from '../shared/zod.ts'
 import { createAircraft, listAircraft, removeAircraft, renameAircraft } from './aircraft.ts'
-import { getBindings, savePersonalDetails } from './bindings.ts'
-import { saveCategories, saveMembership } from './categories.ts'
-import { getContent, removeItem, saveActionImages, saveCockpit, saveProcedure } from './content.ts'
+import { getBindings } from './bindings.ts'
+import { saveCategories } from './categories.ts'
+import { getContent, removeItem, saveAction, saveCockpit, saveProcedure } from './content.ts'
 import { acceptImport, previewImport } from './dcs-import.ts'
 import { createHardware, listHardware, removeHardware, saveHardware } from './hardware.ts'
 import { readImage } from './images.ts'
@@ -100,15 +100,8 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
   })
 
   app.get<AircraftParams>('/api/aircraft/:id/bindings', async (request) => getBindings(requireLibrary(), request.params.id))
-  app.put<AircraftParams>('/api/aircraft/:id/action-details', async (request) =>
-    savePersonalDetails(requireLibrary(), request.params.id, personalDetailsSchema.parse(request.body)),
-  )
   app.put<AircraftParams>('/api/aircraft/:id/categories', async (request, reply) => {
     await saveCategories(requireLibrary(), request.params.id, categoriesSaveSchema.parse(request.body))
-    return reply.code(204).send()
-  })
-  app.put<AircraftParams>('/api/aircraft/:id/memberships', async (request, reply) => {
-    await saveMembership(requireLibrary(), request.params.id, membershipSaveSchema.parse(request.body))
     return reply.code(204).send()
   })
   const importOptions = { bodyLimit: 30 * 1024 * 1024 }
@@ -164,8 +157,8 @@ export function createApp({ status, library, allowedHosts, webDir, logger = fals
       return reply.code(204).send()
     })
   }
-  app.put<AircraftParams>('/api/aircraft/:id/action-images', withPictures, async (request, reply) => {
-    await saveActionImages(requireLibrary(), request.params.id, saveActionImagesSchema.parse(request.body))
+  app.put<AircraftParams>('/api/aircraft/:id/actions', withPictures, async (request, reply) => {
+    await saveAction(requireLibrary(), request.params.id, saveActionSchema.parse(request.body))
     return reply.code(204).send()
   })
 

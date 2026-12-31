@@ -3,7 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createAircraft, removeAircraft } from '../../src/server/aircraft.ts'
-import { getContent, removeItem, saveActionImages, saveCockpit, saveProcedure } from '../../src/server/content.ts'
+import { getContent, removeItem, saveAction, saveCockpit, saveProcedure } from '../../src/server/content.ts'
 import { openLibrary, type Library } from '../../src/server/storage/library.ts'
 import { emptyStep } from '../../src/procedures/document.ts'
 import type { CockpitEntry, Picture, Procedure } from '../../src/shared/procedures.ts'
@@ -70,7 +70,7 @@ test('refuses stale edits, repeated names and missing pictures without changes',
 
 test('removing pictures and items deletes only their own files', async () => {
   const saved = await saveCockpit(library, aircraft, undefined, { entry: entry('Switch', { images: [picture('new-1'), picture('new-2')] }), uploads: [upload('new-1'), upload('new-2')] })
-  await saveActionImages(library, aircraft, { action: 'example', images: [picture('new-1')], previous: [], uploads: [upload('new-1')] })
+  await saveAction(library, aircraft, { action: 'example', pictures: { images: [picture('new-1')], previous: [], uploads: [upload('new-1')] } })
   expect(await readdir(at('images'))).toHaveLength(3)
   const { id, version, ...rest } = saved
   const next = await saveCockpit(library, aircraft, id, { version, entry: { ...rest, images: [rest.images[1]!] }, uploads: [] })
@@ -81,8 +81,8 @@ test('removing pictures and items deletes only their own files', async () => {
   expect(cockpit).toEqual([])
   expect(await readdir(at('images'))).toEqual([actionImages[0]!.images[0]!.file])
 
-  await expect(saveActionImages(library, aircraft, { action: 'example', images: [], previous: [], uploads: [] })).rejects.toMatchObject({ code: 'stale' })
-  await saveActionImages(library, aircraft, { action: 'example', images: [], previous: actionImages[0]!.images, uploads: [] })
+  await expect(saveAction(library, aircraft, { action: 'example', pictures: { images: [], previous: [], uploads: [] } })).rejects.toMatchObject({ code: 'stale' })
+  await saveAction(library, aircraft, { action: 'example', pictures: { images: [], previous: actionImages[0]!.images, uploads: [] } })
   expect(await readdir(at('images'))).toEqual([])
 })
 

@@ -7,7 +7,7 @@ import type { z } from '../shared/zod.ts'
 import { categoriesVersion } from './categories.ts'
 import { byText, readDcsData, type DcsData } from './dcs-store.ts'
 import { RequestProblem } from './problem.ts'
-import { formatJson, writeFileSafely } from './storage/files.ts'
+import { formatJson, type FileChange } from './storage/files.ts'
 import type { Library } from './storage/library.ts'
 
 const personalVersion = (alias = '', description = '') =>
@@ -80,23 +80,15 @@ function resolve(data: DcsData): Bindings {
 export const getBindings = (library: Library, aircraft: string) =>
   library.change(async () => resolve(await readDcsData(library, aircraft)))
 
-/** Saves the pilot's alias and description. DCS names and bindings are never touched. */
-export function savePersonalDetails(library: Library, aircraft: string, input: z.infer<typeof personalDetailsSchema>) {
-  return library.change(async () => {
-    const data = await readDcsData(library, aircraft)
-    const { action: id, alias, description, version } = input
-    if (!data.catalogue.actions.some((action) => action.id === id)) {
-      throw new RequestProblem(404, 'not-found', 'This action is no longer in the catalogue.')
-    }
-    const current = data.personal.actions.find((item) => item.id === id)
-    if (personalVersion(current?.alias, current?.description) !== version) {
-      throw new RequestProblem(409, 'stale', 'These details were changed somewhere else.')
-    }
-    const actions = data.personal.actions.filter((item) => item.id !== id)
-    if (alias || description) actions.push({ id, ...(alias && { alias }), ...(description && { description }) })
-    actions.sort((a, b) => byText(a.id, b.id))
-    const content = personalActionsFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })
-    await writeFileSafely(library.file('aircraft', aircraft, 'actions.json'), formatJson(content))
-    return resolve({ ...data, personal: content }).actions.find((action) => action.id === id)!
-  })
+/** The file that changes with the pilot's alias and description. DCS names and bindings are never touched. */
+export function personalDetailsChange(aircraft: string, { personal }: DcsData, id: string, input: z.infer<typeof personalDetailsSchema>): FileChange {
+  const { alias, description, version } = input
+  const current = personal.actions.find((item) => item.id === id)
+  if (personalVersion(current?.alias, current?.description) !== version) {
+    throw new RequestProblem(409, 'stale', 'These details were changed somewhere else.')
+  }
+  const actions = personal.actions.filter((item) => item.id !== id)
+  if (alias || description) actions.push({ id, ...(alias && { alias }), ...(description && { description }) })
+  actions.sort((a, b) => byText(a.id, b.id))
+  return { path: `aircraft/${aircraft}/actions.json`, content: formatJson(personalActionsFileSchema.parse({ schemaVersion: SCHEMA_VERSION, actions })) }
 }

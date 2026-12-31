@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION } from './aircraft.ts'
+import { membershipSaveSchema, personalDetailsSchema } from './dcs.ts'
 import { z } from './zod.ts'
 
 const schemaVersion = z.literal(SCHEMA_VERSION)
@@ -106,12 +107,20 @@ const uploads = z.array(z.strictObject({ id: z.string().regex(/^new-\d+$/), cont
 export const saveProcedureSchema = z.strictObject({ version: version.optional(), procedure: z.strictObject(draft.procedure), uploads })
 export const saveCockpitSchema = z.strictObject({ version: version.optional(), entry: z.strictObject(draft.cockpit), uploads })
 /** `previous` is what the pilot saw, to detect stale edits. */
-export const saveActionImagesSchema = z.strictObject({ action: z.string(), images: draft.images, previous: stored.images, uploads })
+const actionImagesSaveSchema = z.strictObject({ images: draft.images, previous: stored.images, uploads })
+/** The pilot's own information about one DCS action. Only the parts that are present change. */
+export const saveActionSchema = z.strictObject({
+  action: z.string(),
+  details: personalDetailsSchema.optional(),
+  categories: membershipSaveSchema.optional(),
+  pictures: actionImagesSaveSchema.optional(),
+})
 export const removeSchema = z.strictObject({ version })
 
 export type Content = z.infer<typeof contentSchema>
 export type SavedProcedure = z.infer<typeof procedureSchema>
 export type SavedCockpitEntry = z.infer<typeof cockpitEntrySchema>
+export type SaveAction = z.infer<typeof saveActionSchema>
 export type Upload = z.infer<typeof uploads>[number]
 
 export type Procedure = z.infer<typeof saveProcedureSchema>['procedure']

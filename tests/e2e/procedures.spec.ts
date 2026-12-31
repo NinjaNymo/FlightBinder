@@ -205,11 +205,13 @@ test('adds details and an annotated picture to a step, and pictures to an action
   // The action's own pictures are available from every step that mentions it.
   await step(page, 1).getByRole('button', { name: 'Beacon' }).click()
   const action = page.getByRole('complementary', { name: 'Action details' })
-  await action.getByRole('button', { name: 'Add pictures' }).click()
-  const pictures = page.getByRole('dialog', { name: 'Cockpit pictures' })
+  await expect(action.getByRole('heading', { name: 'Cockpit reference' })).toHaveCount(0)
+  await action.getByRole('button', { name: 'Edit action' }).click()
+  const pictures = page.getByRole('dialog', { name: 'Edit action' })
+  await pictures.getByRole('tab', { name: 'Cockpit pictures' }).click()
   await pictures.getByLabel('Add pictures').setInputFiles(picture('beacon.png'))
   await pictures.getByLabel('State shown in picture 1').fill('Lit')
-  await pictures.getByRole('button', { name: 'Save pictures' }).click()
+  await pictures.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(action.getByRole('button', { name: 'Enlarge Lit' })).toBeVisible()
 })
 

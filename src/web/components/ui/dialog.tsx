@@ -3,7 +3,9 @@ import { Dialog as Primitive } from 'radix-ui'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '../../lib/utils.ts'
 
-type Props = { title: string; description?: string; onClose: () => void; size?: 'wide' | 'full'; children: ReactNode }
+type Props = { title: string; description?: string; onClose: () => void; size?: 'medium' | 'wide' | 'full'; children: ReactNode }
+
+const sizes = { medium: 'max-w-2xl', wide: 'max-w-3xl', full: 'max-h-[96dvh] max-w-[96vw]' }
 
 /** Mount it to open it. Focus returns to the previous control when it closes. */
 export function Dialog({ title, description, onClose, size, children }: Props) {
@@ -15,7 +17,7 @@ export function Dialog({ title, description, onClose, size, children }: Props) {
         <Primitive.Overlay className="fixed inset-0 z-40 bg-black/60" />
         <Primitive.Content
           {...extra}
-          className={cn('fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-panel p-6', size === 'full' ? 'max-h-[96dvh] max-w-[96vw]' : size ? 'max-w-3xl' : 'max-w-md')}
+          className={cn('fixed top-1/2 left-1/2 z-50 max-h-[85dvh] w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-lg border border-line bg-panel p-6', size ? sizes[size] : 'max-w-md')}
         >
           <Primitive.Title className="pr-8 text-lg font-semibold">{title}</Primitive.Title>
           {description && <Primitive.Description className="mt-1 text-sm text-muted">{description}</Primitive.Description>}

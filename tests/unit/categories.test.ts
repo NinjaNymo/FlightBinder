@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createAircraft } from '../../src/server/aircraft.ts'
 import { getBindings } from '../../src/server/bindings.ts'
-import { saveCategories, saveMembership } from '../../src/server/categories.ts'
+import { saveCategories } from '../../src/server/categories.ts'
+import { saveAction } from '../../src/server/content.ts'
 import { acceptImport, previewImport } from '../../src/server/dcs-import.ts'
 import { openLibrary, type Library } from '../../src/server/storage/library.ts'
 import { ids, keyboardReport, upload } from '../support/dcs-samples.ts'
@@ -34,7 +35,7 @@ test('renames, recolours, reorders, adds and deletes groups, and a reimport keep
   })
   const edited = await load()
   expect(edited.categories.map(({ name, color }) => [name, color])).toEqual([['My group', '#112233'], ['Systems', '#445566']])
-  await saveMembership(library, aircraft, { action: ids.flaps, categories: [edited.categories[0]!.id], previous: [systems.id] })
+  await saveAction(library, aircraft, { action: ids.flaps, categories: { categories: [edited.categories[0]!.id], previous: [systems.id] } })
   const final = await load()
   const groups = (id: string) => final.actions.find((action) => action.id === id)!.categories
   expect(groups(ids.flaps)).toEqual([edited.categories[0]!.id])
@@ -56,7 +57,7 @@ test('refuses stale edits, repeated names and unknown groups', async () => {
   await expect(saveCategories(library, aircraft, { version: 'old', categories: [] })).rejects.toMatchObject({ code: 'stale' })
   await expect(saveCategories(library, aircraft, { version, categories: [{ name: 'One', color: '#111111' }, { name: 'one', color: '#111111' }] })).rejects.toMatchObject({ code: 'name-taken' })
   await expect(saveCategories(library, aircraft, { version, categories: [{ id: aircraft, name: 'One', color: '#111111' }] })).rejects.toMatchObject({ code: 'not-found' })
-  await expect(saveMembership(library, aircraft, { action: ids.flaps, categories: [first!.id], previous: [] })).rejects.toMatchObject({ code: 'stale' })
-  await expect(saveMembership(library, aircraft, { action: 'unknown', categories: [], previous: [] })).rejects.toMatchObject({ code: 'not-found' })
+  await expect(saveAction(library, aircraft, { action: ids.flaps, categories: { categories: [first!.id], previous: [] } })).rejects.toMatchObject({ code: 'stale' })
+  await expect(saveAction(library, aircraft, { action: 'unknown', categories: { categories: [], previous: [] } })).rejects.toMatchObject({ code: 'not-found' })
   expect(await folder.snapshot()).toEqual(before)
 })
