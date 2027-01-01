@@ -23,13 +23,13 @@ hardware/<id>/
 .flightbinder/                temporary work, never content
 ```
 
-## Format 6
+## Format 7
 
 `library.json`
 
 ```json
 {
-  "schemaVersion": 6
+  "schemaVersion": 7
 }
 ```
 
@@ -37,7 +37,7 @@ hardware/<id>/
 
 ```json
 {
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "id": "6f1c2f0e-3c1b-4b57-9f0a-0d6c1f7f2a11",
   "name": "Example Trainer"
 }
@@ -69,7 +69,7 @@ The bindings shown in the app are combined from these files on every request. Im
 | Procedure | `name` and `sections`, each with a `name` (may be empty) and ordered `steps` |
 | Step | `type`, `learningOnly`, a short `instruction`, `details` as paragraphs and lists, and `images` |
 | Text | A list of parts. Each is `text`, optionally `bold` or `italic`, or a `reference`. |
-| Reference | `kind` (`action` or `cockpit`), `id`, the last known `label`, and an optional expected `state` as free text, `stateId` of a named state, `image` or `region` to show, and `marks` |
+| Reference | `kind` (`action` or `cockpit`), `id`, the last known `label`, and an optional expected `state` as free text, `stateId` of a named state, `image` or `region` to show, and `marks`. With `showPicture: true`, a `cockpit` reference shows its picture with the text. |
 | Marks | Drawings for one mention only: 1 to 100 `annotations`, and the `target` they were drawn on. The target is an `image`, or a `region` with the `file` and any `crop` of its view. For a region, positions are fractions of the whole view. |
 | Image | `file`, size, `caption`, optional `state`, and `annotations` as fractions of the picture |
 | Cockpit entry | `name`, `location`, `description`, `images`, related `actions`, `states` and an optional default `picture`. Older entries keep a `kind`, which is no longer used. |
@@ -129,6 +129,7 @@ There is no downgrade. To go back to a version with an older format, restore a c
 | 4 | 0.5.0-m4.3, a local preview that was not published | Adds `cockpit-views.json`, and `states` and a default `picture` to cockpit entries. Existing entries get an empty list of states. Nothing else changes. |
 | 5 | 0.5.0-m4.4 | Content from 0.5.0-m4.2 passes through formats 4 and 5 in the same start. An action's `description` is now text with mentions. Each line of an existing description becomes a paragraph. Mentions can hold `marks`, which existing ones do not have. |
 | 6 | 0.5.0-m4.5 | Cockpit views can have an `entry` and a `crop`, and `kind` is optional in cockpit entries. Existing content only gets the new version number, so all views stay at the top level. |
+| 7 | 0.5.0-m4.6 | Mentions can have `showPicture`, which existing ones do not have. Existing content only gets the new version number. |
 
 ## Version control
 

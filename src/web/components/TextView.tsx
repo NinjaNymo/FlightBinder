@@ -1,8 +1,10 @@
+import { Fragment } from 'react'
 import { marksLost } from '../../cockpit/marks.ts'
 import { expectedState, lineText, lostParts, resolveReference } from '../../procedures/document.ts'
 import type { Bindings } from '../../shared/dcs.ts'
 import type { Block, Content, Line, Reference } from '../../shared/procedures.ts'
 import { cn } from '../lib/utils.ts'
+import { MentionPictures } from './MentionPictures.tsx'
 
 type Shared = { content: Content; data?: Bindings; onOpen?: (reference: Reference) => void }
 
@@ -19,7 +21,7 @@ export function LineView({ line, content, data, onOpen }: { line: Line } & Share
     const marks = marksLost(reference, target)
     const look = cn('mention', (!target || lost.state || lost.picture || marks) && 'mention-missing')
     const title = target
-      ? [target.fullName, target.type, lost.state && 'the chosen state was removed', lost.picture && 'the chosen picture was removed', marks && 'its marks can no longer be shown'].filter(Boolean).join(' · ')
+      ? [target.fullName, target.type, lost.state && 'the chosen state was removed', lost.picture && 'the chosen picture was removed', marks && 'its annotations can no longer be shown'].filter(Boolean).join(' · ')
       : 'No longer available'
     if (!onOpen || !target) return <span key={index} className={look} title={title}>{text}{!target && <span className="sr-only"> (no longer available)</span>}</span>
     return <button key={index} type="button" title={title} onClick={(event) => { event.stopPropagation(); onOpen(reference) }} className={cn(look, 'cursor-pointer hover:bg-raised')}>{text}</button>
@@ -27,13 +29,14 @@ export function LineView({ line, content, data, onOpen }: { line: Line } & Share
 }
 
 /** Paragraphs and lists, such as the details of a step or the description of an action. */
-export const BlocksView = ({ blocks, ...rest }: { blocks: Block[] } & Shared) => (
+export const BlocksView = ({ blocks, aircraftId, ...rest }: { blocks: Block[]; aircraftId: string } & Shared) => (
   <div className="rich-text space-y-2 text-sm">
     {blocks.map((block, index) => {
       // An empty paragraph is the pilot's blank line.
       const line = (content: Line) => lineText(content).trim() !== '' && <LineView line={content} {...rest} />
-      if ('paragraph' in block) return <p key={index} className="min-h-4">{line(block.paragraph)}</p>
-      const items = block.items.map((item, position) => <li key={position}>{line(item)}</li>)
+      const pictures = (content: Line) => <MentionPictures line={content} aircraftId={aircraftId} content={rest.content} />
+      if ('paragraph' in block) return <Fragment key={index}><p className="min-h-4">{line(block.paragraph)}</p>{pictures(block.paragraph)}</Fragment>
+      const items = block.items.map((item, position) => <li key={position}>{line(item)}{pictures(item)}</li>)
       return block.list === 'bullet' ? <ul key={index}>{items}</ul> : <ol key={index}>{items}</ol>
     })}
   </div>

@@ -12,6 +12,7 @@ import type { UrlOf } from '../pictures.ts'
 import { ActionDetails } from './ActionDetails.tsx'
 import { CockpitDetails } from './CockpitDetails.tsx'
 import { Combo } from './Combo.tsx'
+import { MentionPictures } from './MentionPictures.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureList } from './Pictures.tsx'
 import { BlocksView, LineView } from './TextView.tsx'
@@ -149,9 +150,10 @@ export function ProcedureReader({ aircraftId, positionKey, procedure, stepId, on
                               <TypeBadge step={step} />
                               <p className="min-w-0 text-base leading-7 break-words"><LineView line={step.instruction} content={content} data={data} onOpen={setMention} /></p>
                             </div>
+                            <MentionPictures line={step.instruction} aircraftId={aircraftId} content={content} />
                             <StepBindings step={step} data={data} hardware={hardware} />
                             <div className="mt-2 space-y-3 empty:hidden">
-                              {step.details.length > 0 && <BlocksView blocks={step.details} content={content} data={data} onOpen={setMention} />}
+                              {step.details.length > 0 && <BlocksView blocks={step.details} aircraftId={aircraftId} content={content} data={data} onOpen={setMention} />}
                               {step.images.length > 0 && <PictureList pictures={step.images} urlOf={urlOf} />}
                             </div>
                           </div>

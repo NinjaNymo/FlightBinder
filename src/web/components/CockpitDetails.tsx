@@ -1,26 +1,22 @@
-import { Layers, MapPin, Trash2 } from 'lucide-react'
+import { Layers, MapPin } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { marksMessages, marksOn, marksProblem, type MarksProblem } from '../../cockpit/marks.ts'
 import { detailOf, trailFrom } from '../../cockpit/panels.ts'
 import { chosenPicture, closeUpsOf, firstPicture, stateOf, type CloseUp } from '../../cockpit/pictures.ts'
-import { viewsOf } from '../../cockpit/regions.ts'
 import { actionsMentioning, expectedState, lostParts, resolveReference, usesOf } from '../../procedures/document.ts'
 import type { CockpitView } from '../../shared/cockpit-views.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
 import type { Content, Reference, SavedCockpitEntry } from '../../shared/procedures.ts'
-import { api, messageOf } from '../api.ts'
 import { formatRoute } from '../navigation.ts'
 import { savedPictureUrl } from '../pictures.ts'
 import { CloseUpPicture } from './CloseUp.tsx'
 import { Alternatives } from './Combo.tsx'
 import { DetailPanel } from './DetailPanel.tsx'
 import { EntryDialog } from './EntryDialog.tsx'
-import { Notice } from './Notice.tsx'
 import { PanelDialog } from './PanelDialog.tsx'
 import { trailText } from './PanelTrail.tsx'
 import { PictureList } from './Pictures.tsx'
 import { Button } from './ui/button.tsx'
-import { Dialog } from './ui/dialog.tsx'
 
 export const DetailPart = ({ title, children }: { title: string; children: ReactNode }) => <section><h3 className="mb-2 text-sm font-semibold">{title}</h3>{children}</section>
 
@@ -42,21 +38,21 @@ export function UsedIn({ aircraftId, kind, id, content }: { aircraftId: string; 
 type ExpectedProps = {
   state?: string
   lost: { state: boolean; picture: boolean }
-  /** Whether the mention has marks of its own, and what is wrong with them. */
-  marks?: { problem?: MarksProblem }
+  /** What is wrong with the annotations of the mention. */
+  problem?: MarksProblem
   /** Where the mention is written. */
   place?: 'step' | 'action'
 }
 
 /** What a step or an action's description asks for when it mentions this item. */
-export function ExpectedState({ state, lost, marks, place = 'step' }: ExpectedProps) {
-  if (!state && !lost.state && !lost.picture && !marks) return null
+export function ExpectedState({ state, lost, problem, place = 'step' }: ExpectedProps) {
+  if (!state && !lost.state && !lost.picture && !problem) return null
   return (
     <div className="space-y-1 rounded border border-highlight px-3 py-2 text-sm">
       {state && <p>{place === 'step' ? 'At this step' : 'For this action'}: <strong className="break-words text-highlight">{state}</strong></p>}
       {lost.state && <p className="text-warning">The state chosen for this {place} was removed.</p>}
       {lost.picture && <p className="text-warning">The picture chosen for this {place} was removed.</p>}
-      {marks && (marks.problem ? <p className="text-warning">{marksMessages[marks.problem]}</p> : <p className="text-muted">The picture shows marks for this mention only.</p>)}
+      {problem && <p className="text-warning">{marksMessages[problem]}</p>}
     </div>
   )
 }
@@ -80,7 +76,7 @@ type Props = {
 }
 
 export function CockpitDetails({ aircraftId, entry, content, bindings, mention, onShowInCockpit, onExplore, shownTrail = [], from, onClose }: Props) {
-  const [dialog, setDialog] = useState<'edit' | 'remove' | { view: string }>()
+  const [dialog, setDialog] = useState<'edit' | { view: string }>()
   const views = content.cockpitViews?.views ?? []
   const detail = detailOf(entry.id, views)
   const closeUps = closeUpsOf(entry.id, views)
@@ -101,6 +97,7 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
   const others = closeUps.filter(({ region }) => region.id !== main?.region.id)
 
   const marks = mention?.marks
+  const problem = mention && marksProblem(mention, target)
   const place = from ? 'action' : 'step'
   const mentioning = actionsMentioning(bindings?.actions ?? [], ({ kind, id }) => kind === 'cockpit' && id === entry.id)
   // The action that opened these details is still open behind them.
@@ -126,9 +123,9 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
       edit={{ label: 'Edit entry', open: () => setDialog('edit') }}
       onClose={onClose}
       back={from && { name: from.action.alias || from.action.name.trim(), go: from.back }}
-      metadata={<Button variant="outline" className="h-8" onClick={() => setDialog('remove')}><Trash2 aria-hidden="true" />Delete entry</Button>}
+      metadata={marks && !problem && <p className="text-xs text-muted">The picture shows annotations for this mention only.</p>}
     >
-      {mention && <ExpectedState state={expectedState(mention, target)} lost={lostParts(mention, target)} marks={marks && { problem: marksProblem(mention, target) }} place={place} />}
+      {mention && <ExpectedState state={expectedState(mention, target)} lost={lostParts(mention, target)} problem={problem} place={place} />}
       {detail && detail.id !== shownTrail.at(-1)?.id && (
         <Button variant="outline" className="h-8 self-start" onClick={() => (onExplore ? onExplore(detail.id) : setDialog({ view: detail.id }))}><Layers aria-hidden="true" />Explore panel</Button>
       )}
@@ -168,29 +165,8 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
       {uses.length > 0 && <DetailPart title="Used in procedures"><UsedIn aircraftId={aircraftId} kind="cockpit" id={entry.id} content={content} /></DetailPart>}
       {mentioning.length > 0 && <DetailPart title="Mentioned in actions"><ul className="space-y-1 text-sm">{mentioning.map((action) => <li key={action.id}>{actionLink(action)}</li>)}</ul></DetailPart>}
 
-      {dialog === 'edit' && <EntryDialog aircraftId={aircraftId} content={content} bindings={bindings} entry={entry} onClose={() => setDialog(undefined)} onSaved={() => setDialog(undefined)} />}
-      {dialog === 'remove' && <DeleteEntry aircraftId={aircraftId} entry={entry} uses={uses.map(({ procedure }) => procedure.name)} actions={mentioning.map(({ alias, name }) => alias || name.trim())} places={viewsOf(entry.id, views).map(({ name }) => name)} detail={detail?.name} onClose={() => setDialog(undefined)} onDeleted={from?.back ?? onClose} />}
+      {dialog === 'edit' && <EntryDialog aircraftId={aircraftId} content={content} bindings={bindings} entry={entry} onClose={() => setDialog(undefined)} onSaved={() => setDialog(undefined)} onDeleted={from?.back ?? onClose} />}
       {typeof dialog === 'object' && <PanelDialog aircraftId={aircraftId} entry={entry} content={content} bindings={bindings} start={dialog.view} onClose={() => setDialog(undefined)} />}
     </DetailPanel>
-  )
-}
-
-function DeleteEntry({ aircraftId, entry, uses, actions, places, detail, onClose, onDeleted }: { aircraftId: string; entry: SavedCockpitEntry; uses: string[]; actions: string[]; places: string[]; detail?: string; onClose: () => void; onDeleted: () => void }) {
-  const [problem, setProblem] = useState<string>()
-  return (
-    <Dialog title="Delete entry?" onClose={onClose}>
-      <Notice title="This cannot be undone">
-        <p><strong className="break-words">{entry.name}</strong>, its states and its pictures will be permanently deleted.</p>
-        {uses.length > 0 && <p className="mt-2">It is used in {uses.join(', ')}. Those steps keep the name but mark it as no longer available.</p>}
-        {actions.length > 0 && <p className="mt-2">It is mentioned in the description of {actions.join(', ')}. The text stays, but marks it as no longer available.</p>}
-        {places.length > 0 && <p className="mt-2">It is marked in {places.join(', ')}. Those regions stay, so you can link them to another entry.</p>}
-        {detail && <p className="mt-2">Its detailed view “{detail}” stays with everything marked on it, at the top level of the virtual cockpit.</p>}
-      </Notice>
-      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="outline" autoFocus onClick={onClose}>Cancel</Button>
-        <Button variant="danger" onClick={() => void api.removeItem(aircraftId, 'cockpit', entry).then(onDeleted, (error) => setProblem(messageOf(error)))}>Delete permanently</Button>
-      </div>
-    </Dialog>
   )
 }

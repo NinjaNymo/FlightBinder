@@ -82,6 +82,8 @@ export const currentFormat: LibraryFormat = {
     },
     // Format 6 allows a view to belong to an entry and to show a part of its file. Existing views have neither, so they stay at the top level.
     { from: 5, migrate: () => {} },
+    // Format 7 lets a mention show its picture with the text. Existing mentions do not, so nothing else changes.
+    { from: 6, migrate: () => {} },
   ],
   validate: (file, content) => {
     if (file === 'library.json') return void libraryFileSchema.parse(content)

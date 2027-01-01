@@ -65,7 +65,7 @@ export function ActionDetails({ aircraftId, data, action, refresh, onClose, hard
       )}
       {action.description.length > 0 && (
         <div className="break-words whitespace-pre-wrap">
-          {content ? <BlocksView blocks={action.description} content={content} data={data} onOpen={(reference) => reference.kind === 'cockpit' && setOpened(reference)} /> : <p className="text-sm">{blocksText(action.description)}</p>}
+          {content ? <BlocksView blocks={action.description} aircraftId={aircraftId} content={content} data={data} onOpen={(reference) => reference.kind === 'cockpit' && setOpened(reference)} /> : <p className="text-sm">{blocksText(action.description)}</p>}
         </div>
       )}
 

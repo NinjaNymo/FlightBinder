@@ -43,7 +43,7 @@ body {
   outline: 2px solid var(--color-highlight);
 }
 
-.rich-text ul {
+.rich-text ul:not(.pictures) {
   list-style: disc;
   padding-left: 1.4rem;
 }

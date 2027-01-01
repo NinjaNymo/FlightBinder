@@ -45,6 +45,7 @@ test('builds a virtual cockpit, opens details from it and finds an entry in seve
   await page.getByRole('option', { name: 'Create “Voltmeter”' }).click()
   const create = page.getByRole('dialog', { name: 'New cockpit entry' })
   await expect(create).toContainText('even if you cancel editing the cockpit')
+  await expect(create.getByRole('button', { name: 'Delete entry' })).toHaveCount(0)
   await create.getByRole('button', { name: 'Save entry' }).click()
   await expect(page.getByRole('button', { name: 'Region Voltmeter' })).toBeVisible()
   await page.screenshot({ path: info.outputPath('editor.png') })
@@ -70,7 +71,9 @@ test('builds a virtual cockpit, opens details from it and finds an entry in seve
   await expect(details(page)).toContainText('Example notes')
 
   // A deleted entry leaves an unlinked region behind instead of a broken page.
-  await details(page).getByRole('button', { name: 'Delete' }).click()
+  await expect(details(page).getByRole('button', { name: /Delete/ })).toHaveCount(0)
+  await details(page).getByRole('button', { name: 'Edit entry' }).click()
+  await page.getByRole('dialog', { name: 'Edit cockpit entry' }).getByRole('button', { name: 'Delete entry' }).click()
   const remove = page.getByRole('dialog', { name: 'Delete entry?' })
   await expect(remove).toContainText('It is marked in View 1, Side')
   await remove.getByRole('button', { name: 'Delete permanently' }).click()
@@ -194,7 +197,7 @@ test('a step asks for a named state, shows it while learning and reports when it
   await options.getByLabel('Named state').selectOption('ON')
   await expect(instruction).toHaveText('Set Panel switch → ON')
   await expect(options.getByLabel('Expected state')).toHaveCount(0)
-  await options.getByLabel('Picture').selectOption('Side')
+  await options.getByRole('combobox', { name: /^Picture/ }).selectOption('Side')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('status').getByText('Saved')).toBeVisible()
 
@@ -202,7 +205,7 @@ test('a step asks for a named state, shows it while learning and reports when it
   await page.reload()
   await instruction.getByText('Panel switch').click()
   await expect(options.getByLabel('Named state').locator('option:checked')).toHaveText('ON')
-  await expect(options.getByLabel('Picture').locator('option:checked')).toHaveText('Side')
+  await expect(options.getByRole('combobox', { name: /^Picture/ }).locator('option:checked')).toHaveText('Side')
   await page.getByRole('button', { name: 'Done' }).click()
 
   await page.getByRole('button', { name: 'Go to step 2' }).click()
@@ -240,7 +243,7 @@ test('a step asks for a named state, shows it while learning and reports when it
 /** Draws in the window that is open, then closes it. */
 async function mark(page: Page, tool: 'arrow' | 'rectangle') {
   const dialog = page.getByRole('dialog', { name: 'Annotate for this mention' })
-  await expect(dialog).toContainText('Only this mention shows these marks')
+  await expect(dialog).toContainText('Only this mention shows these annotations')
   await dialog.getByRole('button', { name: tool, exact: true }).click()
   const box = (await dialog.getByTestId('drawing').boundingBox())!
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3)
@@ -273,12 +276,12 @@ test('each mention has its own marks on a shared picture or close-up, and never 
   await choose(0)
   await options.getByRole('button', { name: 'Annotate for this mention' }).click()
   await mark(page, 'arrow')
-  await expect(options.getByLabel('Picture').locator('option:checked')).toHaveText('Photo')
+  await expect(options.getByRole('combobox', { name: /^Picture/ }).locator('option:checked')).toHaveText('Photo')
   await choose(1)
   await options.getByRole('button', { name: 'Annotate for this mention' }).click()
   await mark(page, 'rectangle')
   await choose(2)
-  await options.getByLabel('Picture').selectOption('Side')
+  await options.getByRole('combobox', { name: /^Picture/ }).selectOption('Side')
   await options.getByRole('button', { name: 'Annotate for this mention' }).click()
   await mark(page, 'arrow')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
@@ -316,13 +319,13 @@ test('each mention has its own marks on a shared picture or close-up, and never 
   // Choosing another picture never moves the marks to it.
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await choose(0)
-  await expect(options.getByRole('button', { name: 'Edit marks (1)' })).toBeVisible()
-  await options.getByLabel('Picture').selectOption('Side')
-  await expect(options).toContainText('The marks for this mention are on another picture')
-  await options.getByRole('button', { name: 'Use the marked picture' }).click()
-  await expect(options.getByRole('button', { name: 'Edit marks (1)' })).toBeVisible()
+  await expect(options.getByRole('button', { name: 'Edit annotations (1)' })).toBeVisible()
+  await options.getByRole('combobox', { name: /^Picture/ }).selectOption('Side')
+  await expect(options).toContainText('The annotations for this mention are on another picture')
+  await options.getByRole('button', { name: 'Use the annotated picture' }).click()
+  await expect(options.getByRole('button', { name: 'Edit annotations (1)' })).toBeVisible()
   await choose(1)
-  await options.getByRole('button', { name: 'Clear marks' }).click()
+  await options.getByRole('button', { name: 'Clear annotations' }).click()
   await expect(options.getByRole('button', { name: 'Annotate for this mention' })).toBeVisible()
 
   // Cancel keeps what was saved.
@@ -339,8 +342,10 @@ test('each mention has its own marks on a shared picture or close-up, and never 
   await read(2)
   await expect(details(page)).toContainText('The cockpit picture was replaced')
   await expect(marks).toHaveCount(0)
+  await expect(details(page).locator('footer')).toHaveCount(0)
   await read(0)
   await expectMarks(1, 0)
+  await expect(details(page).locator('footer')).toHaveText('The picture shows annotations for this mention only.')
 })
 
 test('refuses to overwrite a cockpit that was changed elsewhere', async ({ page, app }) => {

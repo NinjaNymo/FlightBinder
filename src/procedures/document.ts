@@ -1,4 +1,4 @@
-import { allPictures, chosenPicture, closeUpsOf, findPicture, type CloseUp, type PictureChoice, type State } from '../cockpit/pictures.ts'
+import { allPictures, chosenPicture, closeUpsOf, findPicture, firstPicture, stateOf, type CloseUp, type PictureChoice, type Shown, type State } from '../cockpit/pictures.ts'
 import type { Action } from '../shared/dcs.ts'
 import type { Block, Content, Line, Picture, Procedure, Reference, Section, Step, StepType } from '../shared/procedures.ts'
 
@@ -134,6 +134,14 @@ export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, acti
 /** The state a mention asks for, under its current name. */
 export const expectedState = ({ state, stateId }: Pick<Reference, 'state' | 'stateId'>, target?: Target) =>
   (stateId && target?.states.find(({ id }) => id === stateId)?.name) || state
+
+/** The chosen or automatic picture of a mentioned cockpit entry. Nothing if the chosen one is not available. */
+export function mentionPicture(reference: Reference, target?: Target): Shown | undefined {
+  if (!target || reference.kind !== 'cockpit') return undefined
+  const choice = chosenPicture(reference)
+  const closeUps = target.closeUps ?? []
+  return choice ? findPicture(choice, allPictures(target), closeUps) : firstPicture(target, closeUps, stateOf(target.states, reference))
+}
 
 /** Which choices of a mention were removed from the item it points to. */
 export function lostParts(reference: Reference, target?: Target): { state: boolean; picture: boolean } {

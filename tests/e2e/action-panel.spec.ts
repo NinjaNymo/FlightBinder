@@ -118,7 +118,9 @@ test('a description mentions cockpit items, which open and lead back to the acti
 
   // A deleted item leaves its name behind.
   await panel(page).getByRole('button', { name: 'Voltmeter → 24 V' }).click()
-  await cockpit.getByRole('button', { name: 'Delete entry' }).click()
+  await expect(cockpit.getByRole('button', { name: 'Delete entry' })).toHaveCount(0)
+  await cockpit.getByRole('button', { name: 'Edit entry' }).click()
+  await page.getByRole('dialog', { name: 'Edit cockpit entry' }).getByRole('button', { name: 'Delete entry' }).click()
   const remove = page.getByRole('dialog', { name: 'Delete entry?' })
   await expect(remove).toContainText('mentioned in the description of Flaps Toggle')
   await remove.getByRole('button', { name: 'Delete permanently' }).click()

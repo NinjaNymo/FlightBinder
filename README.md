@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.5 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.6 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.5` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.5
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6
 ```
 
 ## Network access
@@ -106,8 +106,9 @@ Open **Procedures → Create procedure** and write one step per line. Press Ente
 
 - Type `@` to mention a DCS action, switch, instrument, light or display. Keep typing to search. If a cockpit item does not exist yet, create it from the same list.
 - Select a mention to say what the step expects. Choose one of the item's named states or type your own text, such as 3000 RPM. You can also choose a picture or a close-up to show. **Automatic** uses the picture of the state, or else a general picture or close-up of the item. It never picks a picture that is marked as showing another state.
-- **Annotate for this mention** draws on the picture or close-up that a cockpit mention shows, for that mention only. Two mentions of the same HUD can point at different things on the same picture. The picture itself and its own annotations stay unchanged. The marks are saved with the procedure or action, and never move to another picture.
-- **Details** holds a longer explanation, with as many lines as you need. **Add pictures** attaches screenshots, and **Annotate** draws arrows, shapes and text on them. If you want to credit someone, use the caption.
+- **Annotate for this mention** draws on the picture or close-up that a cockpit mention shows, for that mention only. Two mentions of the same HUD can point at different things on the same picture. The picture itself and its own annotations stay unchanged. These annotations are saved with the procedure or action, and never move to another picture.
+- **Show picture** shows the picture of a cockpit mention below its sentence, without selecting it. It is off until you turn it on, and works in instructions, details and action descriptions.
+- **Details** holds a longer explanation, with as many lines as you need. **Add pictures** attaches screenshots, and **Annotate** draws arrows, shapes and text on them. Select **Move** to drag an annotation to another place, or choose it in the list and use the arrow keys. If you want to credit someone, use the caption.
 - Drag the handle beside a step to move it, also into another section.
 - **Preview** shows the procedure as you will read it, without saving.
 
@@ -121,7 +122,7 @@ Open **Procedures → Create procedure** and write one step per line. Press Ente
 2. Drag around an item to mark it, or click to repeat the last size.
 3. Choose its entry, or type a new name to create one. A new entry is saved right away. The regions are saved with **Save cockpit**.
 
-Select an item to see its details. The pencil opens its editor, where you can add a description, pictures, related actions and named states, such as ON and OFF. Everything except the name is optional. Each marked region also gives the item a close-up, so you do not need to crop pictures yourself.
+Select an item to see its details. The pencil opens its editor, where you can add a description, pictures, related actions and named states, such as ON and OFF. Everything except the name is optional. **Delete entry** is in the same window. Each marked region also gives the item a close-up, so you do not need to crop pictures yourself.
 
 ### Panels inside panels
 
@@ -153,8 +154,8 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | "Location not marked" | The binding is known, but its button is not marked. Add it in **Hardware → Manage devices → Edit layout**. |
 | A device shows no actions | Check **Device in DCS** in its layout, and that this aircraft's report for the device is imported. |
 | A mention is underlined in orange | The item, or the state or picture chosen for the mention, was removed or replaced. Edit the step or description and select the mention to see which, then choose another. |
-| "The marks for this mention are on another picture" | You chose another picture after drawing. Select **Use the marked picture** to go back, or **Clear marks** to draw on the new one. |
-| "The cockpit picture was replaced after the marks …" | The marks no longer fit the new screenshot. Select **Clear marks**, then draw them again. |
+| "The annotations for this mention are on another picture" | You chose another picture after drawing. Select **Use the annotated picture** to go back, or **Clear annotations** to draw on the new one. |
+| "The cockpit picture was replaced after the annotations …" | The annotations no longer fit the new screenshot. Select **Clear annotations**, then draw them again. |
 | An item is missing when you link a region | In a detailed view, items that contain that view are not listed, because a panel cannot contain itself. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |

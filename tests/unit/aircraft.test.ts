@@ -35,7 +35,7 @@ test('stores each aircraft in its own readable file', async () => {
   const response = await add('  Example Trainer ')
   expect(response.statusCode).toBe(201)
   const { id } = response.json<Aircraft>()
-  expect(await readFile(fileOf(id), 'utf8')).toBe(`{\n  "schemaVersion": 6,\n  "id": "${id}",\n  "name": "Example Trainer"\n}\n`)
+  expect(await readFile(fileOf(id), 'utf8')).toBe(`{\n  "schemaVersion": 7,\n  "id": "${id}",\n  "name": "Example Trainer"\n}\n`)
 })
 
 test('renaming keeps the identifier and leaves other files unchanged', async () => {

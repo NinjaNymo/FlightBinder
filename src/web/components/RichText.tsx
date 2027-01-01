@@ -5,8 +5,8 @@ import { AtSign, Bold, Italic, List, ListOrdered, Pencil } from 'lucide-react'
 import { createContext, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { choiceOf, marksLost, marksMessages, marksProblem, targetOf } from '../../cockpit/marks.ts'
-import { allPictures, chosenPicture, findPicture, firstPicture, stateOf, type PictureChoice, type Shown } from '../../cockpit/pictures.ts'
-import { expectedState, lostParts, resolveReference, type Target } from '../../procedures/document.ts'
+import { allPictures, chosenPicture, type PictureChoice, type Shown } from '../../cockpit/pictures.ts'
+import { expectedState, lostParts, mentionPicture, resolveReference, type Target } from '../../procedures/document.ts'
 import type { Action } from '../../shared/dcs.ts'
 import type { Annotation, Block, Content, Line, Reference } from '../../shared/procedures.ts'
 import { blocksFromDoc, blocksToDoc, lineFromDoc, lineToDoc, mentionAttributes, type Resolve } from '../lib/rich-text.ts'
@@ -222,13 +222,13 @@ function MentionOptions({ aircraftId, reference, target, onChange, onReplace, on
   const problem = marksProblem(reference, target)
   // Marks on another picture are dealt with first, so they are never replaced or moved unnoticed.
   const blocked = !!problem && problem !== 'outside'
-  const closeUps = target?.closeUps ?? []
-  /** The picture that reading shows for this mention. Nothing if the chosen one is not available. */
-  const shown = !target || reference.kind !== 'cockpit' ? undefined
-    : choice ? findPicture(choice, allPictures(target), closeUps) : firstPicture(target, closeUps, stateOf(states, reference))
-  const set = (part: Partial<Pick<Reference, 'state' | 'stateId' | 'image' | 'region' | 'marks'>>) => {
-    const { state, stateId, image, region, marks: own, ...rest } = { ...reference, ...part }
-    onChange({ ...rest, ...(state && { state }), ...(stateId && { stateId }), ...(image && { image }), ...(region && { region }), ...(own && { marks: own }) })
+  /** The picture that reading shows for this mention. */
+  const shown = mentionPicture(reference, target)
+  const set = (part: Partial<Omit<Reference, 'kind' | 'id' | 'label'>>) => {
+    const { state, stateId, image, region, marks: own, showPicture, ...rest } = { ...reference, ...part }
+    onChange({
+      ...rest, ...(state && { state }), ...(stateId && { stateId }), ...(image && { image }), ...(region && { region }), ...(own && { marks: own }), ...(showPicture && { showPicture }),
+    })
   }
   /** Shows exactly this picture from now on, even if the entry gets another default. */
   const pin = (picture: PictureChoice) => ('image' in picture ? { image: picture.image, region: undefined } : { image: undefined, region: picture.region })
@@ -279,16 +279,21 @@ function MentionOptions({ aircraftId, reference, target, onChange, onReplace, on
           groups={[{ title: 'Pictures', pictures: target.images }, ...states.map(({ name, images }) => ({ title: `State ${name}`, pictures: images }))]}
         />
       )}
+      {reference.kind === 'cockpit' && (
+        <label className="flex cursor-pointer items-center gap-2" title="Shows the picture of this mention with the text when reading, without selecting the mention">
+          <input type="checkbox" checked={!!reference.showPicture} onChange={(event) => set({ showPicture: event.target.checked || undefined })} />Show picture
+        </label>
+      )}
       {lost.state && <span className="text-warning">The chosen state was removed.</span>}
       {lost.picture && <span className="text-warning">The chosen picture was removed.</span>}
       {shown && !blocked && (
         <Button variant="outline" className="h-8" title="Draw on the picture for this mention only" onClick={() => setAnnotating(true)}>
-          <Pencil aria-hidden="true" />{marks ? `Edit marks (${marks.annotations.length})` : 'Annotate for this mention'}
+          <Pencil aria-hidden="true" />{marks ? `Edit annotations (${marks.annotations.length})` : 'Annotate for this mention'}
         </Button>
       )}
       {problem && <span className="text-warning">{marksMessages[problem]}</span>}
-      {marks && problem === 'other' && <Button variant="outline" className="h-8" onClick={() => set(pin(choiceOf(marks.target)))}>Use the marked picture</Button>}
-      {marks && <Button variant="outline" className="h-8" onClick={() => set({ marks: undefined })}>Clear marks</Button>}
+      {marks && problem === 'other' && <Button variant="outline" className="h-8" onClick={() => set(pin(choiceOf(marks.target)))}>Use the annotated picture</Button>}
+      {marks && <Button variant="outline" className="h-8" title="Removes only the annotations of this mention" onClick={() => set({ marks: undefined })}>Clear annotations</Button>}
       {annotating && shown && !blocked && (
         <AnnotateMention aircraftId={aircraftId} shown={shown} annotations={marks?.annotations ?? []} onChange={(annotations) => annotate(shown, annotations)} onClose={() => setAnnotating(false)} />
       )}

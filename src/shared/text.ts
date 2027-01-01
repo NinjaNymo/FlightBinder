@@ -45,6 +45,8 @@ const reference = z.strictObject({
   /** A region of a cockpit view to show as a close-up instead. */
   region: z.uuid().optional(),
   marks: marksSchema.optional(),
+  /** Shows the picture of a cockpit entry with the text, without opening the mention. */
+  showPicture: z.literal(true).optional(),
 })
 const inline = z.union([
   z.strictObject({ text: longText, bold: z.literal(true).optional(), italic: z.literal(true).optional() }),

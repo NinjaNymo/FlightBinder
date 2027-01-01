@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Button } from './ui/button.tsx'
 
 type Props = {
-  label: string; title: string; subtitle?: ReactNode; edit: { label: string; open: () => void }; onClose: () => void; metadata: ReactNode; children: ReactNode
+  label: string; title: string; subtitle?: ReactNode; edit: { label: string; open: () => void }; onClose: () => void; metadata?: ReactNode; children: ReactNode
   /** Returns to the details that opened these. */
   back?: { name: string; go: () => void }
 }
@@ -28,7 +28,7 @@ export function DetailPanel({ label, title, subtitle, edit, onClose, metadata, b
         </div>
       </div>
       {children}
-      <footer className="mt-auto space-y-3 border-t border-line pt-4">{metadata}</footer>
+      {metadata && <footer className="mt-auto space-y-3 border-t border-line pt-4">{metadata}</footer>}
     </aside>
   )
 }

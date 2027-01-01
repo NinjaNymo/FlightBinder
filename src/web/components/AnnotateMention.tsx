@@ -9,17 +9,19 @@ type Props = { aircraftId: string; shown: Shown; annotations: Annotation[]; onCh
 
 /** Draws on a saved picture or close-up for one mention. Neither the picture nor its own annotations change. */
 export function AnnotateMention({ aircraftId, shown, annotations, onChange, onClose }: Props) {
-  const texts = { title: 'Annotate for this mention', description: 'Only this mention shows these marks. The picture, its own annotations and other mentions stay unchanged.', onClose }
+  const texts = { title: 'Annotate for this mention', description: 'Only this mention shows these annotations. The picture, its own annotations and other mentions stay unchanged.', onClose }
   if ('image' in shown) {
     const { image } = shown
     return <AnnotateDialog {...texts} size={image} shared={image.annotations} annotations={annotations} background={<img src={savedPictureUrl(aircraftId)(image)} alt="" draggable={false} className="size-full" />} onChange={onChange} />
   }
   const { area, size } = cropOf(shown.closeUp)
+  const inCloseUp = annotations.map((mark) => intoArea(mark, area))
   return (
     <AnnotateDialog
-      {...texts} size={size} annotations={annotations.map((mark) => intoArea(mark, area))}
+      {...texts} size={size} annotations={inCloseUp}
       background={<CropContent aircraftId={aircraftId} closeUp={shown.closeUp} alt="" />}
-      onChange={(next) => onChange(next.map((mark) => fromArea(mark, area)))}
+      // Annotations that did not change keep their exact stored position.
+      onChange={(next) => onChange(next.map((mark) => annotations[inCloseUp.indexOf(mark)] ?? fromArea(mark, area)))}
     />
   )
 }

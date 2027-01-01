@@ -67,9 +67,9 @@ export function marksProblem(reference: Reference, item?: { images: Picture[]; s
 export const marksLost = (reference: Reference, item?: Parameters<typeof marksProblem>[1]) => ['removed', 'replaced'].includes(marksProblem(reference, item) ?? '')
 
 export const marksMessages: Record<MarksProblem, string> = {
-  removed: 'The picture with the marks for this mention was removed, so they are not shown.',
-  replaced: 'The cockpit picture was replaced after the marks for this mention were drawn, so they are not shown.',
-  other: 'The marks for this mention are on another picture.',
-  outside: 'The region was changed, so some marks for this mention lie outside the close-up.',
-  unreadable: 'The virtual cockpit could not be read, so the marks for this mention are not shown.',
+  removed: 'The picture with the annotations for this mention was removed, so they are not shown.',
+  replaced: 'The cockpit picture was replaced after the annotations for this mention were drawn, so they are not shown.',
+  other: 'The annotations for this mention are on another picture.',
+  outside: 'The region was changed, so some annotations for this mention lie outside the close-up.',
+  unreadable: 'The virtual cockpit could not be read, so the annotations for this mention are not shown.',
 }

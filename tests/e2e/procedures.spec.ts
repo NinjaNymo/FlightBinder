@@ -238,7 +238,8 @@ test('manages cockpit entries, and a deleted one stays named and marked in its s
   const reference = { kind: 'cockpit', id: cockpit[0].id, label: 'Beacon switch', state: 'ON' }
   await send(app.url, `/api/aircraft/${aircraft}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps: [{ ...emptyStep('new-2'), instruction: [{ text: 'Set ' }, { reference }] }] }] }, uploads: [] })
   await page.reload()
-  await details.getByRole('button', { name: 'Delete' }).click()
+  await details.getByRole('button', { name: 'Edit entry' }).click()
+  await page.getByRole('dialog', { name: 'Edit cockpit entry' }).getByRole('button', { name: 'Delete entry' }).click()
   const remove = page.getByRole('dialog', { name: 'Delete entry?' })
   await expect(remove).toContainText('It is used in Example')
   await remove.getByRole('button', { name: 'Delete permanently' }).click()

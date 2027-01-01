@@ -1,7 +1,9 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { allPictures, clearLostDefaults, closeUpsOf, type CloseUp, type State } from '../../cockpit/pictures.ts'
-import { actionsMentioning, usesOfState } from '../../procedures/document.ts'
+import { detailOf } from '../../cockpit/panels.ts'
+import { viewsOf } from '../../cockpit/regions.ts'
+import { actionsMentioning, usesOf, usesOfState } from '../../procedures/document.ts'
 import type { Bindings } from '../../shared/dcs.ts'
 import type { CockpitEntry, Content, Picture, SavedCockpitEntry } from '../../shared/procedures.ts'
 import { api, ApiError, messageOf, SAVED } from '../api.ts'
@@ -34,10 +36,12 @@ type Props = {
   inCockpitEditor?: boolean
   onClose: () => void
   onSaved: (entry: SavedCockpitEntry) => void
+  /** Called after the pilot deleted the entry. Without it, the entry cannot be deleted here. */
+  onDeleted?: () => void
 }
 
 /** Creates or edits a cockpit entry. All tabs are saved together or not at all. */
-export function EntryDialog({ aircraftId, content, bindings, entry, start, note, inCockpitEditor = false, onClose, onSaved }: Props) {
+export function EntryDialog({ aircraftId, content, bindings, entry, start, note, inCockpitEditor = false, onClose, onSaved, onDeleted }: Props) {
   // What was opened, so a change saved elsewhere is always detected.
   const [version, setVersion] = useState(entry?.version)
   const [base, setBase] = useState<CockpitEntry>(() => (entry ? toDraft(entry) : { ...empty, ...start }))
@@ -49,6 +53,7 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
   /** The cockpit changed after a detailed view was chosen, so the choice was cleared. */
   const [outdated, setOutdated] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string>()
   const next = useRef(1)
@@ -224,8 +229,43 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
       ))}
       {missing && (changed || !!entry) && <p className="mt-3 text-sm text-warning">{missing}</p>}
       {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
-      <Footer leaving={leaving} canSave={canSave} saveLabel={saving ? 'Saving…' : conflict ? 'Save mine instead' : 'Save entry'} onStay={() => setLeaving(false)} onDiscard={onClose} onCancel={close} onSave={() => void save()} />
+      <Footer
+        apart={entry && onDeleted && <Button variant="outline" className="text-danger" disabled={saving} onClick={() => setDeleting(true)}><Trash2 aria-hidden="true" />Delete entry</Button>}
+        leaving={leaving} canSave={canSave} saveLabel={saving ? 'Saving…' : conflict ? 'Save mine instead' : 'Save entry'} onStay={() => setLeaving(false)} onDiscard={onClose} onCancel={close} onSave={() => void save()}
+      />
+      {deleting && entry && onDeleted && <DeleteEntry aircraftId={aircraftId} entry={{ ...entry, version: version ?? entry.version }} content={content} bindings={bindings} unsaved={changed} onClose={() => setDeleting(false)} onDeleted={onDeleted} />}
       {editingView && <ViewEditorDialog aircraftId={aircraftId} content={content} bindings={bindings} view={editingView} onClose={() => setEditingView(undefined)} />}
+    </Dialog>
+  )
+}
+
+/** Asks before deleting an entry everywhere, and lists what refers to it. Removing a mention from a text is something else. */
+function DeleteEntry({ aircraftId, entry, content, bindings, unsaved, onClose, onDeleted }: {
+  aircraftId: string; entry: SavedCockpitEntry; content: Content; bindings?: Bindings; unsaved: boolean; onClose: () => void; onDeleted: () => void
+}) {
+  const [problem, setProblem] = useState<string>()
+  const views = content.cockpitViews?.views ?? []
+  const uses = usesOf('cockpit', entry.id, content.procedures).map(({ procedure }) => procedure.name)
+  const actions = actionsMentioning(bindings?.actions ?? [], ({ kind, id }) => kind === 'cockpit' && id === entry.id).map(({ alias, name }) => alias || name.trim())
+  const places = viewsOf(entry.id, views).map(({ name }) => name)
+  const detail = detailOf(entry.id, views)?.name
+  const remove = () => api.removeItem(aircraftId, 'cockpit', entry).then(onDeleted, (error) =>
+    setProblem(`${messageOf(error)}${error instanceof ApiError && error.code === 'stale' ? ' Nothing was deleted. Close the editor and open the entry again to see the newest version.' : ''}`))
+  return (
+    <Dialog title="Delete entry?" onClose={onClose}>
+      <Notice title="This cannot be undone">
+        <p><strong className="break-words">{entry.name}</strong>, its states and its pictures will be permanently deleted from the cockpit reference.</p>
+        {unsaved && <p className="mt-2">Your unsaved changes to it are lost too.</p>}
+        {uses.length > 0 && <p className="mt-2">It is used in {uses.join(', ')}. Those steps keep the name but mark it as no longer available.</p>}
+        {actions.length > 0 && <p className="mt-2">It is mentioned in the description of {actions.join(', ')}. The text stays, but marks it as no longer available.</p>}
+        {places.length > 0 && <p className="mt-2">It is marked in {places.join(', ')}. Those regions stay, so you can link them to another entry.</p>}
+        {detail && <p className="mt-2">Its detailed view “{detail}” stays with everything marked on it, at the top level of the virtual cockpit.</p>}
+      </Notice>
+      {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="outline" autoFocus onClick={onClose}>Cancel</Button>
+        <Button variant="danger" onClick={() => void remove()}>Delete permanently</Button>
+      </div>
     </Dialog>
   )
 }

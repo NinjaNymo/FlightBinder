@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0-m4.6 (test version)
+
+- **Move annotations:** in the annotation window, select **Move** and drag an arrow, shape or text. The arrow keys move the selected one in small steps. Its shape and size stay the same.
+- New annotations are red. Existing ones keep their colour, and the outline of a cockpit region stays yellow.
+- **Show picture:** a cockpit mention can show its picture below the sentence, with its annotations. It works in instructions, details and action descriptions, and is off until you turn it on.
+- Drawings are now called annotations everywhere, as in **Edit annotations** and **Clear annotations**.
+- **Delete entry** moved from the cockpit details to the window for editing the entry.
+- The note that a picture has annotations for one mention only is now at the bottom of the details. Warnings stay at the top.
+
+Upgrade: **copy the content folder first if you may want to go back.** Stop the container, copy the folder, then change the image version. At the first start, the content is upgraded to format 7. Nothing in your content changes except the format number. 0.5.0-m4.5 and older versions refuse the upgraded content.
+
+To go back to 0.5.0-m4.5: stop the container, put your copy back in place of the content folder, set the image version to `v0.5.0-m4.5`, and start it. Anything you changed after the upgrade is not in that copy.
+
 ## 0.5.0-m4.5 (test version)
 
 - **Panels inside panels:** any cockpit item can have a detailed view with its own regions, as deep as you need. The items inside are ordinary items that procedures and actions can mention.

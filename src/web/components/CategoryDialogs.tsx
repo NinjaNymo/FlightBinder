@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { Bindings } from '../../shared/dcs.ts'
 import { api, ApiError, messageOf } from '../api.ts'
 import { Notice } from './Notice.tsx'
@@ -83,8 +83,8 @@ export function EditCategoriesDialog({ aircraftId, data, refresh, onClose }: { a
   )
 }
 
-/** The end of an editing window. With unsaved changes, leaving asks first. */
-export function Footer(props: { leaving: boolean; canSave: boolean; saveLabel?: string; onStay: () => void; onDiscard: () => void; onCancel: () => void; onSave: () => void }) {
+/** The end of an editing window. With unsaved changes, leaving asks first. `apart` stands on the other side of the buttons. */
+export function Footer(props: { apart?: ReactNode; leaving: boolean; canSave: boolean; saveLabel?: string; onStay: () => void; onDiscard: () => void; onCancel: () => void; onSave: () => void }) {
   if (props.leaving) {
     return (
       <div className="mt-6">
@@ -99,6 +99,7 @@ export function Footer(props: { leaving: boolean; canSave: boolean; saveLabel?: 
   }
   return (
     <div className="mt-6 flex justify-end gap-2">
+      {props.apart && <div className="mr-auto">{props.apart}</div>}
       <Button variant="outline" onClick={props.onCancel}>Cancel</Button>
       <Button disabled={!props.canSave} onClick={props.onSave}>{props.saveLabel ?? 'Save'}</Button>
     </div>
