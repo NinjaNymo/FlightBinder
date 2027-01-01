@@ -71,7 +71,7 @@ A view either is at the top level or is the detailed view of one entry. An entry
 
 A detailed view is created, linked or removed in the same save as its entry, so both files change or neither does. That save names the version of the cockpit views the pilot saw when choosing, and is refused if any view has changed since. The editor then clears the choice instead of repeating it. Saving an entry without such a choice does not depend on the views. Pictures can be shared by entries and views. Before deleting one, the server looks through all content of the aircraft, and keeps it if anything cannot be read.
 
-A mention can ask to show its picture with the text. `MentionPictures.tsx` places it below the paragraph or list item that holds the mention, and uses the same choice of picture as the details. The code calls the annotations of a mention its marks.
+A mention can ask to show its picture with the text. `MentionPictures.tsx` places it below the paragraph or list item that holds the mention, and uses the same choice of picture as the details. While editing, `src/web/lib/mention-places.ts` keeps an element below each of those lines, and the same component fills it. These elements are editor decorations, so they are never part of the text that is saved, copied or undone. The code calls the annotations of a mention its marks.
 
 A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, whether it is chosen or automatic, and for a close-up only while its view still shows the same part of the same file. Otherwise the reader and editor say why they are missing.
 

@@ -9,9 +9,11 @@ import { allPictures, chosenPicture, type PictureChoice, type Shown } from '../.
 import { expectedState, lostParts, mentionPicture, resolveReference, type Target } from '../../procedures/document.ts'
 import type { Action } from '../../shared/dcs.ts'
 import type { Annotation, Block, Content, Line, Reference } from '../../shared/procedures.ts'
+import { MentionPlaces, placesIn } from '../lib/mention-places.ts'
 import { blocksFromDoc, blocksToDoc, lineFromDoc, lineToDoc, mentionAttributes, type Resolve } from '../lib/rich-text.ts'
 import { cn } from '../lib/utils.ts'
 import { AnnotateMention } from './AnnotateMention.tsx'
+import { MentionPictures } from './MentionPictures.tsx'
 import { PictureSelect } from './PictureSelect.tsx'
 import { ReferenceSearch } from './ReferenceSearch.tsx'
 import { Button } from './ui/button.tsx'
@@ -48,7 +50,7 @@ const ReferenceNode = Node.create({
 const plain = { blockquote: false, code: false, codeBlock: false, dropcursor: false, gapcursor: false, hardBreak: false, heading: false, horizontalRule: false, link: false, strike: false, trailingNode: false, underline: false } as const
 const LineDocument = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
 const FlatListItem = Node.create({ name: 'listItem', content: 'paragraph', defining: true, parseHTML: () => [{ tag: 'li' }], renderHTML: () => ['li', 0] })
-const lineExtensions = [LineDocument, StarterKit.configure({ ...plain, document: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false }), ReferenceNode]
+const lineExtensions = [LineDocument, StarterKit.configure({ ...plain, document: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false }), ReferenceNode, MentionPlaces]
 const blockExtensions = [
   StarterKit.configure({ ...plain, listItem: false }),
   FlatListItem.extend({
@@ -63,6 +65,7 @@ const blockExtensions = [
     },
   }),
   ReferenceNode,
+  MentionPlaces,
 ]
 
 type Common = { label: string; placeholder?: string; autoFocus?: boolean }
@@ -171,6 +174,7 @@ export function RichTextEditor(props: Props) {
         <div className="relative min-w-0 flex-1">
           {editor.isEmpty && props.placeholder && <p className="pointer-events-none absolute px-3 py-1.5 text-muted">{props.placeholder}</p>}
           <EditorContent editor={editor} className="rich-text" />
+          {placesIn(editor.state).map(({ id, element, line }) => createPortal(<MentionPictures line={line} aircraftId={tools.aircraftId} content={tools.content} />, element, String(id)))}
         </div>
         <div className="flex shrink-0 items-start gap-0.5 p-1" role="toolbar" aria-label={`Formatting for ${props.label}`}>
           <Button variant="ghost" size="icon" className={tool} aria-label="Insert reference" title="Insert reference (@)" onMouseDown={(event) => event.preventDefault()} onClick={() => openPicker(editor)}><AtSign aria-hidden="true" /></Button>
@@ -280,7 +284,7 @@ function MentionOptions({ aircraftId, reference, target, onChange, onReplace, on
         />
       )}
       {reference.kind === 'cockpit' && (
-        <label className="flex cursor-pointer items-center gap-2" title="Shows the picture of this mention with the text when reading, without selecting the mention">
+        <label className="flex cursor-pointer items-center gap-2" title="Shows the picture of this mention below its line, without selecting the mention">
           <input type="checkbox" checked={!!reference.showPicture} onChange={(event) => set({ showPicture: event.target.checked || undefined })} />Show picture
         </label>
       )}

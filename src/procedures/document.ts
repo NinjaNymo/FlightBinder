@@ -135,6 +135,9 @@ export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, acti
 export const expectedState = ({ state, stateId }: Pick<Reference, 'state' | 'stateId'>, target?: Target) =>
   (stateId && target?.states.find(({ id }) => id === stateId)?.name) || state
 
+/** Whether a mention shows its picture with the text. */
+export const showsPicture = ({ kind, showPicture }: Reference) => kind === 'cockpit' && !!showPicture
+
 export type PictureSource = Pick<Target, 'images' | 'states' | 'picture' | 'closeUps'>
 
 /** The chosen or automatic picture of a mentioned cockpit entry. Nothing if the chosen one is not available. */

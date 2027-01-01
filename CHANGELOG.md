@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0-m4.6.2 (test version)
+
+- **Show picture** now works while you edit. The picture appears below its line as soon as you turn it on, and follows every change of state, picture and annotations before you save.
+- Pictures in the text no longer have a title or caption. The sentence above already names the item. Captions stay in the cockpit details, on pictures you attach yourself, and on enlarged pictures.
+
+Upgrade from 0.5.0-m4.6 or 0.5.0-m4.6.1: change the image version. The content format stays at 7, and you can go back the same way.
+
+Upgrade from 0.5.0-m4.5 or older: **stop the container and copy the content folder first.** The first start upgrades the content to format 7, which those versions refuse. Going back to them needs that copy, as described under 0.5.0-m4.6.
+
 ## 0.5.0-m4.6.1 (test version)
 
 - Fixed: with **Automatic** as the picture of a mention, FlightBinder could say that its annotations are on another picture while showing them, and did not let you edit them. The warning now appears only if the automatic picture really is another one.

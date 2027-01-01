@@ -37,8 +37,8 @@ export function Drawing({ picture, annotations, selected, testId, ref }: { pictu
 export const MentionMarks = ({ size, annotations }: { size: Size; annotations: Annotation[] }) =>
   annotations.length > 0 && <Drawing picture={size} annotations={annotations} testId="mention-marks" />
 
-/** Pictures with captions. Selecting one enlarges it. `marksOf` adds drawings that are not part of the picture. */
-export function PictureList({ pictures, urlOf, first, marksOf = () => [] }: { pictures: Picture[]; urlOf: UrlOf; first?: string; marksOf?: (picture: Picture) => Annotation[] }) {
+/** Pictures with captions. Selecting one enlarges it. `marksOf` adds drawings that are not part of the picture. `plain` shows captions only when enlarged. */
+export function PictureList({ pictures, urlOf, first, marksOf = () => [], plain = false, onClosed }: { pictures: Picture[]; urlOf: UrlOf; first?: string; marksOf?: (picture: Picture) => Annotation[]; plain?: boolean; onClosed?: () => void }) {
   const [open, setOpen] = useState<Picture>()
   const ordered = [...pictures].sort((a, b) => Number(b.id === first) - Number(a.id === first))
   const alt = (picture: Picture) => [picture.state, picture.caption].filter(Boolean).join(': ') || 'Picture'
@@ -51,11 +51,11 @@ export function PictureList({ pictures, urlOf, first, marksOf = () => [] }: { pi
             <Drawing picture={picture} annotations={picture.annotations} />
             <MentionMarks size={picture} annotations={marksOf(picture)} />
           </button>
-          <Caption picture={picture} />
+          {!plain && <Caption picture={picture} />}
         </li>
       ))}
       {open && (
-        <Dialog title={alt(open)} size="full" onClose={() => setOpen(undefined)}>
+        <Dialog title={alt(open)} size="full" onClose={() => { setOpen(undefined); onClosed?.() }}>
           <div className="relative mx-auto" style={{ aspectRatio: `${open.width} / ${open.height}`, width: `min(100%, calc((100dvh - 190px) * ${open.width / open.height}))` }}>
             <img src={urlOf(open)} alt={alt(open)} className="size-full" />
             <Drawing picture={open} annotations={open.annotations} />

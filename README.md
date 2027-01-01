@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.6.1 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.6.2 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.1` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.2` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.1
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.2
 ```
 
 ## Network access
@@ -107,7 +107,7 @@ Open **Procedures → Create procedure** and write one step per line. Press Ente
 - Type `@` to mention a DCS action, switch, instrument, light or display. Keep typing to search. If a cockpit item does not exist yet, create it from the same list.
 - Select a mention to say what the step expects. Choose one of the item's named states or type your own text, such as 3000 RPM. You can also choose a picture or a close-up to show. **Automatic** uses the picture of the state, or else a general picture or close-up of the item. It never picks a picture that is marked as showing another state.
 - **Annotate for this mention** draws on the picture or close-up that a cockpit mention shows, for that mention only. Two mentions of the same HUD can point at different things on the same picture. The picture itself and its own annotations stay unchanged. These annotations are saved with the procedure or action, and never move to another picture.
-- **Show picture** shows the picture of a cockpit mention below its sentence, without selecting it. It is off until you turn it on, and works in instructions, details and action descriptions.
+- **Show picture** shows the picture of a cockpit mention below its line, both while you write and when you read. Select the picture to enlarge it. It is off until you turn it on, and works in instructions, details and action descriptions.
 - **Details** holds a longer explanation, with as many lines as you need. **Add pictures** attaches screenshots, and **Annotate** draws arrows, shapes and text on them. Select **Move** to drag an annotation to another place, or choose it in the list and use the arrow keys. If you want to credit someone, use the caption.
 - Drag the handle beside a step to move it, also into another section.
 - **Preview** shows the procedure as you will read it, without saving.

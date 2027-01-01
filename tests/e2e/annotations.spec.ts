@@ -118,6 +118,133 @@ test('annotations stay usable when the automatic picture is the one they were dr
   await expect(details(page).locator('footer')).toHaveText('The picture shows annotations for this mention only.')
 })
 
+test('shows pictures while editing, without disturbing the text, and never saves them as text', async ({ page, app }, info) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const aircraft = await openWithBindings(page, app.url)
+  const base = `/api/aircraft/${aircraft}`
+  const image = (id: string, caption: string) => ({ id, width: 800, height: 450, caption, annotations: [{ type: 'circle', x1: 0.1, y1: 0.1, x2: 0.2, y2: 0.2, color: '#ffd84d' }] })
+  const states = [{ id: 'new-2', name: 'BRIGHT', description: '', images: [image('new-3', 'Bright lamp')] }]
+  const create = (name: string, extra: object, uploads: object[]) => send(app.url, `${base}/cockpit`, { entry: { name, location: '', description: '', images: [], actions: [], ...extra }, uploads })
+  const lamp = await create('Lamp', { images: [image('new-1', 'Lit')], states }, [upload('new-1'), upload('new-3')])
+  const knob = await create('Knob', {}, [])
+  await send(app.url, `${base}/cockpit-views`, {
+    version: (await load(app.url, base)).cockpitViews.version, uploads: [upload('new-9')],
+    views: [{ id: 'new-1', name: 'Front', image: 'new-9', width: 800, height: 450, regions: [{ id: 'new-2', entry: knob.id, shape: 'rectangle', x: 0.3, y: 0.3, width: 0.3, height: 0.3 }] }],
+  }, 'PUT')
+  const mention = ({ id, name }: { id: string; name: string }, extra: object = {}) => ({ reference: { kind: 'cockpit', id, label: name, ...extra } })
+  const details = [{ paragraph: [{ text: 'See ' }, mention(lamp, { showPicture: true })] }, { paragraph: [{ text: 'Last' }] }, { list: 'bullet', items: [[mention(lamp, { showPicture: true })], [{ text: 'Item' }]] }]
+  await send(app.url, `${base}/procedures`, { procedure: { name: 'Example', sections: [{ id: 'new-1', name: '', steps: [{ ...emptyStep('new-2'), instruction: [{ text: 'Turn ' }, mention(knob), { text: ' and ' }, mention(lamp)], details }] }] }, uploads: [] })
+  await page.reload()
+  await page.getByRole('link', { name: 'Procedures' }).click()
+  await page.getByRole('button', { name: 'Edit Example' }).click()
+
+  // A saved draft shows its pictures at once, below their own line or list item, and without captions.
+  const text = page.getByRole('textbox', { name: 'Details of step 1' })
+  await expect(text.getByRole('img', { name: 'Lit' })).toHaveCount(2)
+  await expect(text).toHaveText('See LampLastLampItem')
+  const items = text.locator('ul:not(.pictures) > li')
+  await expect(items.first().getByRole('img', { name: 'Lit' })).toBeVisible()
+  await expect(items.nth(1).getByRole('img')).toHaveCount(0)
+
+  // The arrow keys cross a picture, and typing goes on in the right line.
+  await text.getByText('Last').click()
+  await page.keyboard.press('Home')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.type('!')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type('At ')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('End')
+  await page.keyboard.type('!')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('End')
+  await page.keyboard.type('.')
+  await expect(text.locator('p')).toHaveText(['See Lamp!!', 'At Last.', 'Lamp', 'Item'])
+
+  // Enlarging a picture changes neither the text nor the cursor.
+  await text.getByRole('button', { name: 'Enlarge Lit' }).first().click()
+  await expect(page.getByRole('dialog', { name: 'Lit' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Lit' })).toBeHidden()
+  await expect(text).toBeFocused()
+  await page.keyboard.type('.')
+  await expect(text.locator('p').nth(1)).toHaveText('At Last..')
+
+  // Ticking the box shows the picture at once, and undo takes it back.
+  const line = page.getByRole('textbox', { name: 'Instruction of step 1' })
+  const options = (name: string) => page.getByRole('group', { name: `Reference to ${name}` })
+  const knobPicture = line.getByRole('group', { name: 'Picture of Knob' })
+  const lampPicture = line.getByRole('group', { name: 'Picture of Lamp' })
+  await line.getByText('Knob').click()
+  await options('Knob').getByRole('checkbox', { name: 'Show picture' }).check()
+  await expect(knobPicture.getByRole('img', { name: 'Knob in Front' })).toBeVisible()
+  await expect(knobPicture).toHaveText('')
+  await line.press('Control+z')
+  await expect(knobPicture).toHaveCount(0)
+  await line.press('Control+Shift+z')
+  await expect(knobPicture).toBeVisible()
+
+  // Annotations, a second mention and another state follow without saving.
+  await line.getByText('Knob').click()
+  await options('Knob').getByRole('button', { name: 'Annotate for this mention' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Annotate for this mention' })
+  await drag(page, dialog, [0.3, 0.3], [0.6, 0.6])
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  await expect(knobPicture.getByTestId('mention-marks').locator('path')).toHaveCount(1)
+  await line.getByText('Lamp').click()
+  await options('Lamp').getByRole('checkbox', { name: 'Show picture' }).check()
+  await expect(lampPicture.getByRole('img', { name: 'Lit' })).toBeVisible()
+  await expect(lampPicture.locator('ellipse')).toHaveCount(1)
+  await options('Lamp').getByLabel('Named state').selectOption('BRIGHT')
+  await expect(lampPicture.getByRole('img', { name: 'Bright lamp' })).toBeVisible()
+  await expect(line).toHaveText('Turn Knob and Lamp → BRIGHT')
+  await options('Lamp').getByRole('combobox', { name: /^Picture/ }).selectOption('Lit')
+  await expect(lampPicture.getByRole('img', { name: 'Lit' })).toBeVisible()
+  await page.screenshot({ path: info.outputPath('live.png') })
+  expect((await load(app.url, base)).procedures[0].sections[0].steps[0].instruction[1].reference).not.toHaveProperty('showPicture')
+
+  // Removing the mention removes its picture.
+  await options('Lamp').getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(lampPicture).toHaveCount(0)
+  await expect(knobPicture).toBeVisible()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('status').getByText('Saved')).toBeVisible()
+  const [step] = (await load(app.url, base)).procedures[0].sections[0].steps
+  expect(step.instruction).toMatchObject([{ text: 'Turn ' }, { reference: { id: knob.id, showPicture: true } }, { text: ' and ' }])
+  const shown = mention(lamp, { showPicture: true })
+  expect(step.details).toEqual([{ paragraph: [{ text: 'See ' }, shown, { text: '!!' }] }, { paragraph: [{ text: 'At Last..' }] }, { list: 'bullet', items: [[shown], [{ text: 'Item' }]] }])
+
+  // Reading shows the same pictures, also without captions.
+  await page.getByRole('button', { name: 'Done' }).click()
+  const read = page.locator('[data-step]')
+  await expect(read.getByRole('group', { name: 'Picture of Knob' })).toHaveText('')
+  await expect(read.getByRole('group', { name: 'Picture of Lamp' })).toHaveText(['', ''])
+
+  // The description of an action works in the same way, inside its window.
+  await page.goto(`${page.url().split('#')[0]}#/actions?aircraft=${aircraft}&action=${ids.flaps}`)
+  await page.getByRole('complementary', { name: 'Action details' }).getByRole('button', { name: 'Edit action' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit action' })
+  const description = editor.getByRole('textbox', { name: 'Description', exact: true })
+  await description.click()
+  await page.keyboard.type('See @')
+  await page.getByRole('combobox', { name: 'Search actions and cockpit items' }).fill('lamp')
+  await page.getByRole('dialog', { name: 'Insert reference' }).getByRole('option', { name: /Lamp/ }).first().click()
+  await description.getByText('Lamp').click()
+  await editor.getByRole('checkbox', { name: 'Show picture' }).check()
+  const picture = description.getByRole('group', { name: 'Picture of Lamp' })
+  await expect(picture).toHaveText('')
+  await picture.getByRole('button', { name: 'Enlarge Lit' }).click()
+  await expect(page.getByRole('dialog', { name: 'Lit' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Lit' })).toBeHidden()
+  await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await expect(page.getByRole('complementary', { name: 'Action details' }).getByRole('group', { name: 'Picture of Lamp' })).toHaveText('')
+  expect(errors).toEqual([])
+})
+
 test('shows pictures of mentions in the text, with their own annotations, in steps and actions', async ({ page, app }, info) => {
   const base = `/api/aircraft/${await openWithBindings(page, app.url)}`
   const entry = (name: string, extra: object = {}) => ({ entry: { name, location: '', description: '', images: [], actions: [], ...extra }, uploads: [] as object[] })

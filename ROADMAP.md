@@ -19,13 +19,14 @@ The basic virtual cockpit was moved ahead of M5. It was built in two parts, whic
 - **0.5.0-m4.4:** annotations that belong to one mention, and `@` mentions in action descriptions.
 - **0.5.0-m4.5:** detailed views for panels inside panels, and cockpit items without types.
 - **0.5.0-m4.6:** annotations that can be moved, and pictures of mentions in the text.
-- **0.5.0-m4.6.1 (in testing):** a correction for annotations on automatic pictures.
+- **0.5.0-m4.6.1:** a correction for annotations on automatic pictures.
+- **0.5.0-m4.6.2 (in testing):** pictures of mentions while editing, without titles and captions.
 
 After 1.0: a 3D hardware view and a more advanced interactive cockpit, in either order.
 
-## Pilot checks for 0.5.0-m4.6.1
+## Pilot checks for 0.5.0-m4.6.2
 
-If you update from 0.5.0-m4.5 or older, stop the container and copy your content folder first, because going back needs that copy. From 0.5.0-m4.6, no copy is needed. Then update. Use a window of 1920 × 1080.
+If you update from 0.5.0-m4.5 or older, stop the container and copy your content folder first, because going back needs that copy. From 0.5.0-m4.6 or 0.5.0-m4.6.1, no copy is needed. Then update. Use a window of 1920 × 1080.
 
 1. Your procedures, cockpit items, panels and annotated pictures are all still there. Existing annotations have the same colours and places, and no mention shows a picture by itself.
 2. Annotate a picture that already has a text, an arrow, a rectangle and a circle. **Move** is selected. Drag each one: it keeps its size, stays inside the picture, and nothing new is drawn. Save and open it again.
@@ -36,8 +37,10 @@ If you update from 0.5.0-m4.5 or older, stop the container and copy your content
 7. Select a mention that has annotations. Its details open as before, with a small note at the bottom.
 8. The details have no **Delete entry**. It is in the window for editing the entry, away from **Cancel** and **Save entry**, and asks before deleting. Afterwards, a mention with **Show picture** says that the item is no longer available.
 9. Use an item with one close-up and two named states without pictures. Mention it in an action's description, turn on **Show picture** and annotate it. Choose the other state, so that **Picture** becomes **Automatic**. **Edit annotations** is still there. Save and reload: the annotation is shown without a warning.
+10. Edit a step and turn on **Show picture** for a mention. The picture appears below the line at once, without a title or caption. Change the state, the picture and the annotations, and add a second mention: the pictures follow before you save. Undo also works.
+11. Do the same in **Details**, in a list, and in an action's description. Write above and below a picture, and move past it with the arrow keys. Select a picture to enlarge it, close it, and continue writing where you were.
 
-To go back to 0.5.0-m4.6, set the version to `v0.5.0-m4.6`. To go back to 0.5.0-m4.5, stop the container, restore your copy of the content folder, and set the version to `v0.5.0-m4.5`.
+To go back to 0.5.0-m4.6.1, set the version to `v0.5.0-m4.6.1`. To go back to 0.5.0-m4.5, stop the container, restore your copy of the content folder, and set the version to `v0.5.0-m4.5`.
 
 ## Open
 

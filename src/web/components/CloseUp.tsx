@@ -45,8 +45,8 @@ function Crop({ alt, maxHeight, marks, ...rest }: Props & { alt: string; maxHeig
   )
 }
 
-/** An item enlarged from the virtual cockpit. Selecting it shows it larger. `marks` are fractions of the whole view. */
-export function CloseUpPicture({ aircraftId, name, closeUp, marks = [] }: { aircraftId: string; name: string; closeUp: CloseUp; marks?: Annotation[] }) {
+/** An item enlarged from the virtual cockpit. Selecting it shows it larger. `marks` are fractions of the whole view. `plain` leaves out the caption. */
+export function CloseUpPicture({ aircraftId, name, closeUp, marks = [], plain = false, onClosed }: { aircraftId: string; name: string; closeUp: CloseUp; marks?: Annotation[]; plain?: boolean; onClosed?: () => void }) {
   const [open, setOpen] = useState(false)
   const title = `${name || 'Close-up'} in ${closeUp.view.name}`
   const shared = { aircraftId, closeUp, marks, alt: title }
@@ -55,8 +55,8 @@ export function CloseUpPicture({ aircraftId, name, closeUp, marks = [] }: { airc
       <button type="button" aria-label={`Enlarge close-up in ${closeUp.view.name}`} onClick={() => setOpen(true)} className="block w-full cursor-zoom-in">
         <Crop {...shared} maxHeight="16rem" />
       </button>
-      <figcaption className="mt-1 text-sm break-words text-muted">Close-up from {closeUp.view.name}</figcaption>
-      {open && <Dialog title={title} size="full" onClose={() => setOpen(false)}><Crop {...shared} maxHeight="(96dvh - 10rem)" /></Dialog>}
+      {!plain && <figcaption className="mt-1 text-sm break-words text-muted">Close-up from {closeUp.view.name}</figcaption>}
+      {open && <Dialog title={title} size="full" onClose={() => { setOpen(false); onClosed?.() }}><Crop {...shared} maxHeight="(96dvh - 10rem)" /></Dialog>}
     </figure>
   )
 }
