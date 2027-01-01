@@ -73,7 +73,7 @@ A detailed view is created, linked or removed in the same save as its entry, so 
 
 A mention can ask to show its picture with the text. `MentionPictures.tsx` places it below the paragraph or list item that holds the mention, and uses the same choice of picture as the details. The code calls the annotations of a mention its marks.
 
-A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, and for a close-up only while its view still shows the same part of the same file. Otherwise the reader and editor say why they are missing.
+A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, whether it is chosen or automatic, and for a close-up only while its view still shows the same part of the same file. Otherwise the reader and editor say why they are missing.
 
 A cockpit item opened from an action's description replaces the action inside its panel. The address does not change, so the page behind it, such as a procedure, keeps its position.
 

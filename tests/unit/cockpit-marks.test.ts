@@ -45,7 +45,6 @@ test('reports marks whose picture was removed, replaced, changed or moved away',
   expect(problem({ image: 'p', marks: onImage })).toBeUndefined()
   expect(problem({ image: 'p', marks: onImage }, { ...item, images: [], states: [{ id: 's', name: 'ON', description: '', images: [picture('p')] }] })).toBeUndefined()
   expect(problem({ image: 'q', marks: onImage })).toBe('other')
-  expect(problem({ marks: onImage })).toBe('other')
   expect(problem({ image: 'p', marks: onImage }, { ...item, images: [picture('q')] })).toBe('removed')
 
   const region = { region: 'r', marks: onRegion }
@@ -61,6 +60,31 @@ test('reports marks whose picture was removed, replaced, changed or moved away',
   expect(marksLost(mention({ marks: onImage }), item)).toBe(false)
   // The deleted item itself is reported instead.
   expect(marksProblem(mention(region), undefined)).toBeUndefined()
+})
+
+test('an automatic picture is compared with the one the marks were drawn on', () => {
+  const state = (id: string, images: Picture[] = []) => ({ id, name: id, description: '', images })
+  const problem = (extra: Partial<Reference>, item: Parameters<typeof marksProblem>[1]) => marksProblem(mention(extra), item)
+
+  // Two states without pictures share the close-up.
+  const shared = { images: [], states: [state('ON'), state('OFF')], closeUps: [closeUp()] }
+  for (const extra of [{}, { stateId: 'ON' }, { stateId: 'OFF' }, { state: 'off' }]) expect(problem({ ...extra, marks: onRegion }, shared)).toBeUndefined()
+  expect(problem({ marks: onRegion }, { ...shared, closeUps: [closeUp({ id: 'first' }), closeUp()] })).toBe('other')
+  expect(problem({ marks: onRegion }, { ...shared, images: [picture('p')] })).toBe('other')
+  expect(problem({ stateId: 'ON', marks: onRegion }, { ...shared, states: [state('ON', [picture('on')])] })).toBe('other')
+
+  const images = { images: [picture('p'), picture('q')], states: [state('ON', [picture('on')]), state('OFF')], closeUps: [closeUp()] }
+  expect(problem({ marks: onImage }, images)).toBeUndefined()
+  expect(problem({ stateId: 'OFF', marks: onImage }, images)).toBeUndefined()
+  expect(problem({ stateId: 'ON', marks: onImage }, images)).toBe('other')
+  expect(problem({ marks: onImage }, { ...images, picture: { image: 'q' } })).toBe('other')
+
+  // Every other protection also applies to an automatic picture.
+  expect(problem({ marks: onImage }, { ...images, images: [picture('q')] })).toBe('removed')
+  expect(problem({ marks: onRegion }, { ...shared, closeUps: [] })).toBe('removed')
+  expect(problem({ marks: onRegion }, { ...shared, closeUps: [closeUp({}, 'replaced.png')] })).toBe('replaced')
+  expect(problem({ marks: onRegion }, { ...shared, closeUps: [closeUp({ x: 0.8 })] })).toBe('outside')
+  expect(problem({ marks: onRegion }, { ...shared, closeUps: undefined })).toBe('unreadable')
 })
 
 test('descriptions keep mentions with their marks, and their length is limited', () => {

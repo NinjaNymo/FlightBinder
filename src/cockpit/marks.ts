@@ -1,6 +1,7 @@
-import type { Annotation, Picture, Reference } from '../shared/procedures.ts'
+import { mentionPicture, type PictureSource } from '../procedures/document.ts'
+import type { Annotation, Reference } from '../shared/procedures.ts'
 import { sameCrop } from './panels.ts'
-import { allPictures, chosenPicture, closeUpArea, type CloseUp, type PictureChoice, type Shown, type State } from './pictures.ts'
+import { allPictures, chosenPicture, closeUpArea, type CloseUp, type PictureChoice, type Shown } from './pictures.ts'
 
 /** Drawings that belong to one mention, tied to the picture they were drawn on. */
 export type Marks = NonNullable<Reference['marks']>
@@ -44,11 +45,13 @@ export const fromArea = (annotation: Annotation, area: Area) =>
  */
 export type MarksProblem = 'removed' | 'replaced' | 'other' | 'outside' | 'unreadable'
 
-export function marksProblem(reference: Reference, item?: { images: Picture[]; states: State[]; closeUps?: CloseUp[] }): MarksProblem | undefined {
+export function marksProblem(reference: Reference, item?: PictureSource): MarksProblem | undefined {
   const { marks } = reference
   if (!marks || !item) return undefined
   const { target } = marks
-  const choice = chosenPicture(reference)
+  // Without a chosen picture, it is the automatic one that the marks must belong to.
+  const automatic = chosenPicture(reference) ? undefined : mentionPicture(reference, item)
+  const choice = chosenPicture(reference) ?? (automatic && choiceOf(targetOf(automatic)))
   if ('image' in target) {
     if (!allPictures(item).some(({ id }) => id === target.image)) return 'removed'
     return choice && 'image' in choice && choice.image === target.image ? undefined : 'other'

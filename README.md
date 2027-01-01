@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.6 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.6.1 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.1` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.6.1
 ```
 
 ## Network access
@@ -154,7 +154,7 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | "Location not marked" | The binding is known, but its button is not marked. Add it in **Hardware → Manage devices → Edit layout**. |
 | A device shows no actions | Check **Device in DCS** in its layout, and that this aircraft's report for the device is imported. |
 | A mention is underlined in orange | The item, or the state or picture chosen for the mention, was removed or replaced. Edit the step or description and select the mention to see which, then choose another. |
-| "The annotations for this mention are on another picture" | You chose another picture after drawing. Select **Use the annotated picture** to go back, or **Clear annotations** to draw on the new one. |
+| "The annotations for this mention are on another picture" | You chose another picture after drawing, or **Automatic** now shows another one. Select **Use the annotated picture** to go back, or **Clear annotations** to draw on the new one. |
 | "The cockpit picture was replaced after the annotations …" | The annotations no longer fit the new screenshot. Select **Clear annotations**, then draw them again. |
 | An item is missing when you link a region | In a detailed view, items that contain that view are not listed, because a panel cannot contain itself. |
 | The page does not open | Check that the container is running and read its log in Unraid. |

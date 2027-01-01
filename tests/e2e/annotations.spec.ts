@@ -75,6 +75,49 @@ test('moves existing annotations on a picture without drawing new ones, and draw
   expect(after[2]).toMatchObject({ type: 'arrow', color: '#ff5a4f' })
 })
 
+test('annotations stay usable when the automatic picture is the one they were drawn on', async ({ page, app }) => {
+  const aircraft = await openWithBindings(page, app.url)
+  const base = `/api/aircraft/${aircraft}`
+  const states = ['ON', 'OFF'].map((name, index) => ({ id: `new-${index + 1}`, name, description: '', images: [] }))
+  const gauge = await send(app.url, `${base}/cockpit`, { entry: { name: 'Gauge', location: '', description: '', images: [], actions: [], states }, uploads: [] })
+  const region = { id: 'new-2', entry: gauge.id, shape: 'rectangle', x: 0.3, y: 0.3, width: 0.3, height: 0.3 }
+  const { views: [view] } = await send(app.url, `${base}/cockpit-views`, {
+    version: (await load(app.url, base)).cockpitViews.version, uploads: [upload('new-9')],
+    views: [{ id: 'new-1', name: 'Front', image: 'new-9', width: 800, height: 450, regions: [region] }],
+  }, 'PUT')
+  const marks = { target: { region: view.regions[0].id, file: view.image }, annotations: [{ type: 'arrow', x1: 0.35, y1: 0.35, x2: 0.5, y2: 0.5, color: '#ff5a4f' }] }
+  const reference = { kind: 'cockpit', id: gauge.id, label: 'Gauge', state: 'ON', stateId: gauge.states[0].id, region: view.regions[0].id, marks, showPicture: true }
+  const action = async () => (await (await fetch(`${app.url}${base}/bindings`)).json()).actions.find(({ id }: { id: string }) => id === ids.flaps)
+  await send(app.url, `${base}/actions`, { action: ids.flaps, details: { version: (await action()).version, alias: '', description: [{ paragraph: [{ reference }] }] } }, 'PUT')
+  await page.goto(`${page.url().split('#')[0]}#/actions?aircraft=${aircraft}&action=${ids.flaps}`)
+  await page.reload()
+
+  // Another state makes the picture automatic. It is still the same close-up.
+  const panel = page.getByRole('complementary', { name: 'Action details' })
+  await panel.getByRole('button', { name: 'Edit action' }).click()
+  const editor = page.getByRole('dialog', { name: 'Edit action' })
+  await editor.getByRole('textbox', { name: 'Description', exact: true }).getByText('Gauge').click()
+  const options = editor.getByRole('group', { name: 'Reference to Gauge' })
+  await options.getByLabel('Named state').selectOption('OFF')
+  await expect(options.getByRole('combobox', { name: /^Picture/ }).locator('option:checked')).toHaveText('Automatic')
+  await expect(options.getByRole('button', { name: 'Edit annotations (1)' })).toBeVisible()
+  await expect(options).not.toContainText('on another picture')
+  await editor.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(editor).toBeHidden()
+  await page.reload()
+  const stored = (await action()).description[0].paragraph[0].reference
+  expect(stored).toMatchObject({ state: 'OFF', marks })
+  expect(stored).not.toHaveProperty('region')
+
+  const inline = panel.getByRole('group', { name: 'Picture of Gauge' })
+  await expect(inline.getByTestId('mention-marks').locator('path')).toHaveCount(1)
+  await expect(inline).not.toContainText('on another picture')
+  await panel.getByRole('button', { name: 'Gauge → OFF' }).click()
+  await expect(details(page).getByTestId('mention-marks').locator('path')).toHaveCount(1)
+  await expect(details(page)).not.toContainText('on another picture')
+  await expect(details(page).locator('footer')).toHaveText('The picture shows annotations for this mention only.')
+})
+
 test('shows pictures of mentions in the text, with their own annotations, in steps and actions', async ({ page, app }, info) => {
   const base = `/api/aircraft/${await openWithBindings(page, app.url)}`
   const entry = (name: string, extra: object = {}) => ({ entry: { name, location: '', description: '', images: [], actions: [], ...extra }, uploads: [] as object[] })
