@@ -40,7 +40,8 @@ function contentSchemas<Id extends z.ZodType<string>, File extends z.ZodType>(id
     procedure: { name: nameSchema, sections: z.array(section).max(100) },
     cockpit: {
       name: nameSchema,
-      kind: z.enum(['control', 'instrument', 'indicator', 'display', 'other']),
+      /** Chosen in versions before 0.5.0-m4.5. It is kept but no longer shown or used. */
+      kind: z.enum(['control', 'instrument', 'indicator', 'display', 'other']).optional(),
       location: shortText,
       description: longText,
       images,
@@ -81,7 +82,24 @@ export const contentSchema = z.object({
 
 const uploads = z.array(z.strictObject({ id: z.string().regex(/^new-\d+$/), content: z.base64() })).max(50)
 export const saveProcedureSchema = z.strictObject({ version: version.optional(), procedure: z.strictObject(draft.procedure), uploads })
-export const saveCockpitSchema = z.strictObject({ version: version.optional(), entry: z.strictObject(draft.cockpit), uploads })
+const draftId = z.string().regex(/^(new-\d+|[0-9a-f-]{36})$/)
+/** Where a new detailed view comes from: an existing view, a region that shows the entry, one of its pictures, or an upload. */
+const detailSourceSchema = z.union([
+  z.strictObject({ link: z.uuid() }),
+  z.strictObject({ region: z.uuid() }),
+  z.strictObject({ picture: draftId }),
+  z.strictObject({ upload: z.string().regex(/^new-\d+$/), width: z.int().min(1).max(50_000), height: z.int().min(1).max(50_000) }),
+])
+/**
+ * `version` is the version of the cockpit views the pilot saw when choosing, so later changes to any view are never lost.
+ * `previous` is the detailed view at that time. It moves to the top level unless it is to be deleted.
+ */
+const detailSaveSchema = z.strictObject({ version, previous: z.uuid().optional(), old: z.enum(['keep', 'delete']).optional(), next: detailSourceSchema.optional() })
+export const saveCockpitSchema = z.strictObject({
+  version: version.optional(), entry: z.strictObject(draft.cockpit), uploads,
+  /** Changes the detailed view together with the entry. Absent if it stays as it is. */
+  detail: detailSaveSchema.optional(),
+})
 /** `previous` is what the pilot saw, to detect stale edits. */
 const actionImagesSaveSchema = z.strictObject({ images: draft.images, previous: stored.images, uploads })
 /** The pilot's own information about one DCS action. Only the parts that are present change. */
@@ -107,6 +125,8 @@ export type Line = Step['instruction']
 export type Inline = Line[number]
 export type Block = Step['details'][number]
 export type Reference = Extract<Inline, { reference: unknown }>['reference']
-export type CockpitEntry = z.infer<typeof saveCockpitSchema>['entry']
+export type SaveCockpit = z.infer<typeof saveCockpitSchema>
+export type DetailSave = NonNullable<SaveCockpit['detail']>
+export type CockpitEntry = SaveCockpit['entry']
 export type Picture = CockpitEntry['images'][number]
 export type { Annotation } from './text.ts'

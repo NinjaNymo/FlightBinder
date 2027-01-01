@@ -23,13 +23,13 @@ hardware/<id>/
 .flightbinder/                temporary work, never content
 ```
 
-## Format 5
+## Format 6
 
 `library.json`
 
 ```json
 {
-  "schemaVersion": 5
+  "schemaVersion": 6
 }
 ```
 
@@ -37,7 +37,7 @@ hardware/<id>/
 
 ```json
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "id": "6f1c2f0e-3c1b-4b57-9f0a-0d6c1f7f2a11",
   "name": "Example Trainer"
 }
@@ -70,19 +70,24 @@ The bindings shown in the app are combined from these files on every request. Im
 | Step | `type`, `learningOnly`, a short `instruction`, `details` as paragraphs and lists, and `images` |
 | Text | A list of parts. Each is `text`, optionally `bold` or `italic`, or a `reference`. |
 | Reference | `kind` (`action` or `cockpit`), `id`, the last known `label`, and an optional expected `state` as free text, `stateId` of a named state, `image` or `region` to show, and `marks` |
-| Marks | Drawings for one mention only: 1 to 100 `annotations`, and the `target` they were drawn on. The target is an `image`, or a `region` with the `file` of its view. For a region, positions are fractions of the whole view picture. |
+| Marks | Drawings for one mention only: 1 to 100 `annotations`, and the `target` they were drawn on. The target is an `image`, or a `region` with the `file` and any `crop` of its view. For a region, positions are fractions of the whole view. |
 | Image | `file`, size, `caption`, optional `state`, and `annotations` as fractions of the picture |
-| Cockpit entry | `name`, `kind`, `location`, `description`, `images`, related `actions`, `states` and an optional default `picture` |
+| Cockpit entry | `name`, `location`, `description`, `images`, related `actions`, `states` and an optional default `picture`. Older entries keep a `kind`, which is no longer used. |
 | State | `name`, `description`, `images` and an optional default `picture` |
 | Default picture | Either `image`, one of the entry's own pictures, or `region`, a close-up drawn from a cockpit view |
-| Cockpit view | `name`, `image` file with its size, and `regions`. The order in the file is the order shown. |
+| Cockpit view | `name`, `image` file, an optional `crop`, the size of what is shown, and `regions`. The order in the file is the order shown. With an `entry`, it is the detailed view of that entry. Without one, it is at the top level. |
+| Crop | The part of the file that a view shows, as fractions of the file |
 | Region | `shape`, position and size as fractions of the picture, and the `entry` it shows |
 
 A close-up is drawn from the view's picture and never stored as a second file. The same picture used for several views is stored once. If an entry is deleted, its regions stay without a valid link and can be linked again. A link to a removed region or state is treated as no longer available.
 
+An entry has at most one detailed view, and a view never leads back to itself. Files that break these rules are refused when saving. A view whose `entry` was deleted counts as a top level view.
+
+An entry and several views can use the same file. It is deleted only when no content of the aircraft uses it. The file named in marks does not count as a use.
+
 Marks are shown only on their target. If it is removed, or a view gets another file, the marks stay in the mention but are not shown until the pilot clears them.
 
-Steps never contain bindings. If a referenced item is deleted, the step keeps its label and marks it. Pictures are deleted after the content is saved without them.
+Steps never contain bindings. If a referenced item is deleted, the step keeps its label and marks it. Pictures are deleted after the content is saved, once nothing uses them.
 
 ### Hardware
 
@@ -123,6 +128,7 @@ There is no downgrade. To go back to a version with an older format, restore a c
 | 3 | 0.5.0-m4.1 | A step's `explanation` is now `details`. Personal notes, sources and credits are removed. |
 | 4 | 0.5.0-m4.3, a local preview that was not published | Adds `cockpit-views.json`, and `states` and a default `picture` to cockpit entries. Existing entries get an empty list of states. Nothing else changes. |
 | 5 | 0.5.0-m4.4 | Content from 0.5.0-m4.2 passes through formats 4 and 5 in the same start. An action's `description` is now text with mentions. Each line of an existing description becomes a paragraph. Mentions can hold `marks`, which existing ones do not have. |
+| 6 | 0.5.0-m4.5 | Cockpit views can have an `entry` and a `crop`, and `kind` is optional in cockpit entries. Existing content only gets the new version number, so all views stay at the top level. |
 
 ## Version control
 

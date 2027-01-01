@@ -14,7 +14,7 @@ FlightBinder is a modular monolith: one server, one web app and one Docker image
 | `src/dcs` | Reading and comparing DCS files. Pure functions without storage or network access. |
 | `src/hardware` | Matching bindings to physical controls, label visibility and label placement. Pure functions. |
 | `src/procedures` | Changes to a procedure and lookup of its references. Pure functions. |
-| `src/cockpit` | Drawing regions on cockpit views, choosing the picture or close-up to show, and matching a mention's marks to it. Pure functions. |
+| `src/cockpit` | Drawing regions on cockpit views, finding the way through panels, choosing the picture or close-up to show, and matching a mention's marks to it. Pure functions. |
 | `src/server/content.ts` | Procedures, cockpit entries, cockpit views, and saving everything the pilot adds to an action as one change |
 | `src/server/images.ts` | Checking, serving and removing pictures |
 | `src/server/hardware.ts` | Device layouts and pictures |
@@ -67,7 +67,11 @@ All cockpit views are edited as one draft and saved together. Entries are separa
 
 The picture shown first is the one chosen for the step, then the state's, then the entry's, then a close-up. A named state skips entry pictures that belong to or are tagged with another state, and may end up without a picture. `src/cockpit/pictures.ts` holds this order. A mention stores the identifier of a named state together with its last known text, so it stays readable if the state is removed.
 
-A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, and for a close-up only while its view still uses the same file. Otherwise the reader and editor say why they are missing.
+A view either is at the top level or is the detailed view of one entry. An entry can be marked in several views, so a detailed view can have several parents. `src/cockpit/panels.ts` finds the way to a view, and the address holds the way the pilot took. The editor does not offer entries that would make a panel contain itself, and the server checks the whole graph before saving. If an entry is deleted, its detailed view is read as a top level view again.
+
+A detailed view is created, linked or removed in the same save as its entry, so both files change or neither does. That save names the version of the cockpit views the pilot saw when choosing, and is refused if any view has changed since. The editor then clears the choice instead of repeating it. Saving an entry without such a choice does not depend on the views. Pictures can be shared by entries and views. Before deleting one, the server looks through all content of the aircraft, and keeps it if anything cannot be read.
+
+A mention can hold marks of its own, together with the picture they were drawn on. Drawing them also makes that picture the mention's chosen one. `src/cockpit/marks.ts` decides whether marks may be shown: only on exactly that picture, and for a close-up only while its view still shows the same part of the same file. Otherwise the reader and editor say why they are missing.
 
 A cockpit item opened from an action's description replaces the action inside its panel. The address does not change, so the page behind it, such as a procedure, keeps its position.
 
@@ -98,6 +102,8 @@ The address holds the section and aircraft, so each tab keeps its own view throu
 | Uploads are sent as base64 JSON | No extra dependency, and files stay byte for byte. Suitable for these file sizes. |
 | Procedures are edited with Tiptap | Mentions behave as single units in the text, and typing, undo and pasting are reliable. It roughly doubles the size of the web app, which is loaded only from the local server. |
 | Close-ups are drawn from the view's picture, never stored | They follow every change to a region and need no extra files. The browser loads the whole picture to show a part of it. |
+| A detailed view from a region is a fixed crop of the original file | No picture is copied, and the view never changes by itself. If the first view gets a new screenshot, the old file stays as long as the crop uses it. |
+| The link to a detailed view is stored with the view, not the entry | All links are in one file, so cycles can be checked and refused in one place. |
 | Marks for one mention are stored in the mention | They are saved, cancelled and deleted with its text, and the shared picture is never touched. The same marks in two places must be drawn twice. |
 | Marks on a close-up are positions on the whole view picture | They stay on the same spot when a region is moved or resized, but may then lie outside the close-up, which is reported. |
 | Regions, states and pictures can be removed while a step uses them | Nothing blocks editing the cockpit. Steps mark what is no longer available instead. |

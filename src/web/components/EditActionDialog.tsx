@@ -15,7 +15,7 @@ import { Tabs } from './ui/tabs.tsx'
 
 type Props = { aircraftId: string; data: Bindings; action: Action; content?: Content; refresh: () => Promise<Bindings>; onClose: () => void }
 type Changed = { details: boolean; categories: boolean; pictures: boolean }
-type Creating = { start: Pick<CockpitEntry, 'name' | 'kind'>; finish: (entry?: SavedCockpitEntry) => void }
+type Creating = { start: Pick<CockpitEntry, 'name'>; finish: (entry?: SavedCockpitEntry) => void }
 
 const sameItems = (a: string[], b: string[]) => a.length === b.length && a.every((item) => b.includes(item))
 const same = (a: unknown = [], b: unknown = []) => JSON.stringify(a) === JSON.stringify(b)
@@ -47,8 +47,8 @@ export function EditActionDialog({ aircraftId, data, action, content, refresh, o
     // A description mentions cockpit items only.
     actions: [],
     content: known,
-    create: (kind, name) => new Promise((resolve) => setCreating({
-      start: { kind, name },
+    create: (name) => new Promise((resolve) => setCreating({
+      start: { name },
       finish: (entry) => {
         setCreating(undefined)
         if (entry) setAdded((current) => [...current, entry])
@@ -130,7 +130,7 @@ export function EditActionDialog({ aircraftId, data, action, content, refresh, o
         <h3 className="mb-1 text-sm font-medium">Description</h3>
         {tools ? (
           <ReferenceContext value={tools}>
-            <RichTextEditor key={textEditor} kind="blocks" label="Description" placeholder="Optional. Type @ to mention a switch, instrument, light or display." value={description} onChange={setDescription} />
+            <RichTextEditor key={textEditor} kind="blocks" label="Description" placeholder="Optional. Type @ to mention something in the cockpit." value={description} onChange={setDescription} />
           </ReferenceContext>
         ) : <p className="text-sm text-muted">The cockpit reference is not loaded.</p>}
       </div>

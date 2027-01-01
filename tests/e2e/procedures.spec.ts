@@ -39,7 +39,7 @@ test('writes a step with mixed mentions, creates missing items in place and read
   // An unknown instrument is created without leaving the sentence.
   await page.keyboard.type('@')
   await page.keyboard.type('Voltmeter')
-  await picker(page).getByRole('option', { name: 'Create “Voltmeter” as an instrument' }).click()
+  await picker(page).getByRole('option', { name: 'Create “Voltmeter”' }).click()
   const create = page.getByRole('dialog', { name: 'New cockpit entry' })
   await expect(create.getByLabel('Name')).toHaveValue('Voltmeter')
   await create.getByRole('button', { name: 'Save entry' }).click()
@@ -49,7 +49,7 @@ test('writes a step with mixed mentions, creates missing items in place and read
 
   // Cancelling leaves the sentence and the cursor as they were.
   await page.keyboard.type('@Nothing')
-  await picker(page).getByRole('option', { name: /as a switch/ }).click()
+  await picker(page).getByRole('option', { name: 'Create “Nothing”' }).click()
   await create.getByRole('button', { name: 'Cancel' }).click()
   await create.getByRole('button', { name: 'Discard' }).click({ timeout: 500 }).catch(() => {})
   await expect(create).toBeHidden()

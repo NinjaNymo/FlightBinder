@@ -86,7 +86,7 @@ test('a description mentions cockpit items, which open and lead back to the acti
   await page.keyboard.press('Enter')
   await page.keyboard.type('Then read @')
   await search.fill('Voltmeter')
-  await picker.getByRole('option', { name: 'Create “Voltmeter” as an instrument' }).click()
+  await picker.getByRole('option', { name: 'Create “Voltmeter”' }).click()
   await page.getByRole('dialog', { name: 'New cockpit entry' }).getByRole('button', { name: 'Save entry' }).click()
   await expect(description(page).locator('p')).toHaveText(['Check Panel switch first', 'Then read Voltmeter'])
 

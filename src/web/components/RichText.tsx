@@ -8,7 +8,7 @@ import { choiceOf, marksLost, marksMessages, marksProblem, targetOf } from '../.
 import { allPictures, chosenPicture, findPicture, firstPicture, stateOf, type PictureChoice, type Shown } from '../../cockpit/pictures.ts'
 import { expectedState, lostParts, resolveReference, type Target } from '../../procedures/document.ts'
 import type { Action } from '../../shared/dcs.ts'
-import type { Annotation, Block, CockpitEntry, Content, Line, Reference } from '../../shared/procedures.ts'
+import type { Annotation, Block, Content, Line, Reference } from '../../shared/procedures.ts'
 import { blocksFromDoc, blocksToDoc, lineFromDoc, lineToDoc, mentionAttributes, type Resolve } from '../lib/rich-text.ts'
 import { cn } from '../lib/utils.ts'
 import { AnnotateMention } from './AnnotateMention.tsx'
@@ -21,7 +21,7 @@ export type ReferenceTools = {
   actions: Action[]
   content: Pick<Content, 'cockpit' | 'actionImages' | 'cockpitViews'>
   /** Lets the pilot create a cockpit item. Gives nothing if they cancel. */
-  create: (kind: CockpitEntry['kind'], name: string) => Promise<{ id: string; name: string } | undefined>
+  create: (name: string) => Promise<{ id: string; name: string } | undefined>
 }
 export const ReferenceContext = createContext<ReferenceTools>({ aircraftId: '', actions: [], content: { cockpit: [], actionImages: [] }, create: async () => undefined })
 
@@ -203,7 +203,7 @@ export function RichTextEditor(props: Props) {
               cockpit={tools.content.cockpit}
               onPick={insert}
               onCancel={cancel}
-              onCreate={(kind, name) => void tools.create(kind, name).then((created) => (created ? insert({ kind: 'cockpit', id: created.id, name: created.name }) : cancel()))}
+              onCreate={(name) => void tools.create(name).then((created) => (created ? insert({ kind: 'cockpit', id: created.id, name: created.name }) : cancel()))}
             />
           </div>
         </div>,
@@ -256,7 +256,8 @@ function MentionOptions({ aircraftId, reference, target, onChange, onReplace, on
     <div role="group" aria-label={`Reference to ${reference.label}`} className="mt-1 flex flex-wrap items-center gap-3 rounded border border-line bg-panel px-3 py-2 text-sm">
       <span className="min-w-0 break-words">
         <strong>{target?.name ?? reference.label}</strong>{target?.fullName && <span className="text-muted"> · {target.fullName}</span>}
-        <span className={target ? 'text-muted' : 'text-warning'}> · {target?.type ?? 'no longer available'}</span>
+        {target?.type && <span className="text-muted"> · {target.type}</span>}
+        {!target && <span className="text-warning"> · no longer available</span>}
       </span>
       {(states.length > 0 || lost.state) && (
         <label className="flex items-center gap-2">Named state

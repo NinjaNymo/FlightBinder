@@ -114,7 +114,7 @@ const versionTwo = (migrate: LibraryFormat['migrations'][number]['migrate']): Li
 test('creates an empty library once', async () => {
   await openLibrary(root)
   const first = await snapshot()
-  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 5\n}\n' })
+  expect(first).toEqual({ 'library.json': '{\n  "schemaVersion": 6\n}\n' })
   await openLibrary(root)
   expect(await snapshot()).toEqual(first)
 })
@@ -143,7 +143,7 @@ test('upgrades format 1 content, including hardware, and changes only the versio
   await writeFile(at(`hardware/${id}/images/${id}.png`), 'picture')
   const before = await snapshot()
   await openLibrary(root)
-  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 5')]))
+  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 1', '"schemaVersion": 6')]))
   expect(await snapshot()).toEqual(upgraded)
 })
 
@@ -168,10 +168,10 @@ test('upgrades format 2 procedures and cockpit entries without their sources and
   }
   await openLibrary(root)
   const read = async (file: string) => JSON.parse(await text(`aircraft/${id}/${file}`))
-  const now = { ...record, schemaVersion: 5 }
+  const now = { ...record, schemaVersion: 6 }
   expect(await read(`procedures/${id}.json`)).toEqual({ ...now, sections: [{ id, name: '', steps: [{ ...step, details, images: [image] }] }] })
   expect(await read(`cockpit/${id}.json`)).toEqual({ ...now, ...cockpit, images: [image], actions: [], states: [] })
-  expect(await read('action-images.json')).toEqual({ schemaVersion: 5, actions: [{ action: 'a', images: [image] }] })
+  expect(await read('action-images.json')).toEqual({ schemaVersion: 6, actions: [{ action: 'a', images: [image] }] })
 })
 
 test.each([3, 4])('upgrades format %i descriptions line by line and changes no other content', async (schemaVersion) => {
@@ -201,10 +201,10 @@ test.each([3, 4])('upgrades format %i descriptions line by line and changes no o
   }
   await openLibrary(root)
   for (const [file, content] of Object.entries(old)) {
-    if (!file.endsWith('/actions.json')) expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 5 })
+    if (!file.endsWith('/actions.json')) expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 6 })
   }
   expect(JSON.parse(await text(`aircraft/${id}/actions.json`))).toEqual({
-    schemaVersion: 5,
+    schemaVersion: 6,
     actions: [
       { id: 'a', alias: 'Mine', description: [{ paragraph: [{ text: 'First @line' }] }, { paragraph: [] }, { paragraph: [{ text: '  Indented  text' }] }, { paragraph: [{ text: 'Last' }] }] },
       { id: 'b', alias: 'Only an alias' },
@@ -212,6 +212,34 @@ test.each([3, 4])('upgrades format %i descriptions line by line and changes no o
     ],
   })
   const upgraded = await snapshot()
+  await openLibrary(root)
+  expect(await snapshot()).toEqual(upgraded)
+})
+
+test('upgrades format 5 by changing only the version, so every view stays at the top level', async () => {
+  await createVersionOne()
+  const annotations = [{ type: 'arrow', x1: 0.1, y1: 0.1, x2: 0.2, y2: 0.2, color: '#ffd84d' }]
+  const marks = { target: { region: id, file: `${id}.png` }, annotations }
+  const line = [{ text: 'See ' }, { reference: { kind: 'cockpit', id, label: 'Example', region: id, marks } }]
+  const image = { id, file: `${id}.png`, width: 30, height: 20, caption: '', annotations }
+  const states = [{ id, name: 'ON', description: '', images: [image] }]
+  const region = { id, entry: id, shape: 'circle', x: 0.1, y: 0.1, width: 0.2, height: 0.2 }
+  const old: Record<string, object> = {
+    'library.json': {},
+    [aircraftFile]: { id, name: 'Example Trainer' },
+    [`aircraft/${id}/actions.json`]: { actions: [{ id: 'a', description: [{ paragraph: line }] }] },
+    [`aircraft/${id}/cockpit/${id}.json`]: { id, name: 'Example', kind: 'instrument', location: '', description: '', images: [], actions: ['a'], states },
+    [`aircraft/${id}/cockpit-views.json`]: { views: [{ id, name: 'Front', image: `${id}.png`, width: 300, height: 200, regions: [region] }] },
+    [`aircraft/${id}/procedures/${id}.json`]: { id, name: 'Example', sections: [{ id, name: '', steps: [{ id, type: 'instruction', learningOnly: false, instruction: line, details: [], images: [] }] }] },
+  }
+  for (const [file, content] of Object.entries(old)) {
+    await mkdir(path.dirname(at(file)), { recursive: true })
+    await writeFile(at(file), formatJson({ schemaVersion: 5, ...content }))
+  }
+  const before = await snapshot()
+  await openLibrary(root)
+  const upgraded = Object.fromEntries(Object.entries(before).map(([file, content]) => [file, String(content).replace('"schemaVersion": 5', '"schemaVersion": 6')]))
+  expect(await snapshot()).toEqual(upgraded)
   await openLibrary(root)
   expect(await snapshot()).toEqual(upgraded)
 })
@@ -234,7 +262,7 @@ test('upgrades format 3 by adding an empty list of states and changing nothing e
   }
   await openLibrary(root)
   for (const [file, content] of Object.entries(old)) {
-    expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 5, ...(file.includes('/cockpit/') && { states: [] }) })
+    expect(JSON.parse(await text(file))).toEqual({ ...content, schemaVersion: 6, ...(file.includes('/cockpit/') && { states: [] }) })
   }
   const upgraded = await snapshot()
   await openLibrary(root)

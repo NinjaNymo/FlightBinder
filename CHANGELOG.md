@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0-m4.5 (test version)
+
+- **Panels inside panels:** any cockpit item can have a detailed view with its own regions, as deep as you need. The items inside are ordinary items that procedures and actions can mention.
+- Make a detailed view from the item's region in the cockpit, one of its pictures, an upload or a view you already have. No picture is stored twice.
+- **Explore panel** or a double click opens a detailed view. The path above the picture leads back and marks where you came from.
+- **Show in cockpit** finds items inside panels and shows which views contain them. From a procedure or an action, exploring and editing a panel keeps your place.
+- Cockpit items no longer have a type. The reference list is alphabetical, and creating an item is one choice.
+- A picture shared by an entry and a view is deleted only when neither uses it.
+
+Upgrade: **copy the content folder first if you may want to go back.** Stop the container, copy the folder, then change the image version. At the first start, the content is upgraded to format 6. All existing views stay at the top level, and no entry, picture, mark or mention changes. 0.5.0-m4.4 and older versions refuse the upgraded content.
+
+To go back to 0.5.0-m4.4: stop the container, put your copy back in place of the content folder, set the image version to `v0.5.0-m4.4`, and start it. Anything you changed after the upgrade is not in that copy.
+
 ## 0.5.0-m4.4 (test version)
 
 This version includes everything planned as 0.5.0-m4.3, which was only a local preview and is not published. Update directly from 0.5.0-m4.2.

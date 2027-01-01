@@ -42,7 +42,7 @@ test('builds a virtual cockpit, opens details from it and finds an entry in seve
   await page.getByRole('button', { name: 'Circle' }).click()
   await draw(page, [0.6, 0.3], [0.7, 0.4])
   await search(page).fill('Voltmeter')
-  await page.getByRole('option', { name: 'Create “Voltmeter” as an instrument' }).click()
+  await page.getByRole('option', { name: 'Create “Voltmeter”' }).click()
   const create = page.getByRole('dialog', { name: 'New cockpit entry' })
   await expect(create).toContainText('even if you cancel editing the cockpit')
   await create.getByRole('button', { name: 'Save entry' }).click()
@@ -56,7 +56,7 @@ test('builds a virtual cockpit, opens details from it and finds an entry in seve
 
   const voltmeter = page.getByRole('button', { name: 'Voltmeter', exact: true })
   await voltmeter.click()
-  await expect(details(page)).toContainText('Instrument or gauge')
+  await expect(details(page)).toContainText('Voltmeter')
   await page.getByRole('button', { name: 'Show all regions' }).click()
   await page.screenshot({ path: info.outputPath('cockpit.png') })
   const box = (await voltmeter.boundingBox())!
@@ -79,7 +79,7 @@ test('builds a virtual cockpit, opens details from it and finds an entry in seve
   await expect(page.getByRole('button', { name: 'Region Deleted entry' })).toBeVisible()
 })
 
-test('creates a display directly from a new region', async ({ page, app }) => {
+test('creates an entry from a new region with one choice and no type', async ({ page, app }) => {
   await page.goto(app.url)
   await addAircraft(page, 'Example Trainer')
   const [aircraft] = (await (await fetch(`${app.url}/api/aircraft`)).json()).aircraft
@@ -88,17 +88,16 @@ test('creates a display directly from a new region', async ({ page, app }) => {
   await page.getByLabel('Add cockpit pictures').setInputFiles(picture('a.png', [90, 100, 110]))
   await draw(page, [0.3, 0.2], [0.6, 0.6])
   await search(page).fill('HUD')
-  await expect(page.getByRole('listbox', { name: 'Results' }).getByRole('option')).toHaveText([
-    'Create “HUD” as a switch or control', 'Create “HUD” as an instrument', 'Create “HUD” as a light or indicator', 'Create “HUD” as a display',
-  ])
-  await page.getByRole('option', { name: 'Create “HUD” as a display' }).click()
+  await expect(page.getByRole('listbox', { name: 'Results' }).getByRole('option')).toHaveText(['Create “HUD”'])
+  await page.getByRole('option', { name: 'Create “HUD”' }).click()
   const create = page.getByRole('dialog', { name: 'New cockpit entry' })
   await expect(create.getByLabel('Name')).toHaveValue('HUD')
-  await expect(create.getByLabel('Type')).toHaveValue('display')
+  await expect(create.getByLabel('Type')).toHaveCount(0)
   await create.getByRole('button', { name: 'Save entry' }).click()
   await expect(page.getByRole('button', { name: 'Region HUD' })).toBeVisible()
   const { cockpit } = await (await fetch(`${app.url}/api/aircraft/${aircraft.id}/content`)).json()
-  expect(cockpit).toMatchObject([{ name: 'HUD', kind: 'display' }])
+  expect(cockpit).toMatchObject([{ name: 'HUD' }])
+  expect(cockpit[0]).not.toHaveProperty('kind')
 })
 
 /** An aircraft with one entry that is marked in a view named Side. */

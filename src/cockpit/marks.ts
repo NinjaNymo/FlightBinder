@@ -1,12 +1,19 @@
 import type { Annotation, Picture, Reference } from '../shared/procedures.ts'
+import { sameCrop } from './panels.ts'
 import { allPictures, chosenPicture, closeUpArea, type CloseUp, type PictureChoice, type Shown, type State } from './pictures.ts'
 
 /** Drawings that belong to one mention, tied to the picture they were drawn on. */
 export type Marks = NonNullable<Reference['marks']>
 type Area = { x: number; y: number; width: number; height: number }
 
-export const targetOf = (shown: Shown): Marks['target'] =>
-  'image' in shown ? { image: shown.image.id } : { region: shown.closeUp.region.id, file: shown.closeUp.view.image }
+export function targetOf(shown: Shown): Marks['target'] {
+  if ('image' in shown) return { image: shown.image.id }
+  const { region, view } = shown.closeUp
+  return { region: region.id, file: view.image, ...(view.crop && { crop: view.crop }) }
+}
+
+/** Whether a view still shows what it showed when the marks were drawn: the same file and the same part of it. */
+const showsSame = (view: CloseUp['view'], target: Extract<Marks['target'], { region: string }>) => view.image === target.file && sameCrop(view.crop, target.crop)
 
 export const choiceOf = (target: Marks['target']): PictureChoice => ('image' in target ? { image: target.image } : { region: target.region })
 
@@ -16,7 +23,7 @@ export function marksOn(shown: Shown, marks?: Marks): Annotation[] {
   const { target, annotations } = marks
   const same = 'image' in target
     ? 'image' in shown && shown.image.id === target.image
-    : 'closeUp' in shown && shown.closeUp.region.id === target.region && shown.closeUp.view.image === target.file
+    : 'closeUp' in shown && shown.closeUp.region.id === target.region && showsSame(shown.closeUp.view, target)
   return same ? annotations : []
 }
 
@@ -49,7 +56,7 @@ export function marksProblem(reference: Reference, item?: { images: Picture[]; s
   if (!item.closeUps) return 'unreadable'
   const closeUp = item.closeUps.find(({ region }) => region.id === target.region)
   if (!closeUp) return 'removed'
-  if (closeUp.view.image !== target.file) return 'replaced'
+  if (!showsSame(closeUp.view, target)) return 'replaced'
   if (!choice || !('region' in choice) || choice.region !== target.region) return 'other'
   const area = closeUpArea(closeUp.region, closeUp.view)
   const inside = (value: number) => value > -1e-6 && value < 1 + 1e-6

@@ -5,6 +5,11 @@ export const shortText = z.string().trim().max(300, 'Use 300 characters or fewer
 export const longText = z.string().max(20_000, 'This text is too long.')
 const fraction = z.number().min(0).max(1)
 
+/** The part of a picture file that a view shows, as fractions of the file. */
+export const cropSchema = z.strictObject({ x: fraction, y: fraction, width: z.number().gt(0).max(1), height: z.number().gt(0).max(1) })
+  .refine(({ x, y, width, height }) => x + width <= 1.0001 && y + height <= 1.0001, 'A view shows an area outside its picture.')
+export type Crop = z.infer<typeof cropSchema>
+
 /** A drawing over a picture. Positions are fractions, so the picture itself stays unchanged. */
 export const annotationSchema = z.strictObject({
   type: z.enum(['arrow', 'rectangle', 'circle', 'text']),
@@ -20,8 +25,8 @@ export const annotationSchema = z.strictObject({
 const marksSchema = z.strictObject({
   target: z.union([
     z.strictObject({ image: z.uuid() }),
-    /** A close-up. Positions are fractions of the whole view picture `file`, so they stay in place if the region moves. */
-    z.strictObject({ region: z.uuid(), file: z.string().regex(IMAGE_FILE) }),
+    /** A close-up. Positions are fractions of the whole view, which is the picture `file` or its `crop`, so they stay in place if the region moves. */
+    z.strictObject({ region: z.uuid(), file: z.string().regex(IMAGE_FILE), crop: cropSchema.optional() }),
   ]),
   annotations: z.array(annotationSchema).min(1).max(100),
 })

@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION } from './aircraft.ts'
+import { cropSchema } from './text.ts'
 import { z } from './zod.ts'
 
 const fraction = z.number().min(0).max(1)
@@ -19,8 +20,13 @@ function viewSchema<Id extends z.ZodType<string>, Image extends z.ZodType<string
   return z.strictObject({
     id,
     name: z.string().trim().min(1, 'Enter a name for every view.').max(80, 'Use 80 characters or fewer for the name of a view.'),
-    /** A file in the aircraft's images folder, with its size in pixels. */
+    /** The cockpit entry this is the detailed view of. Absent for a view at the top level. */
+    entry: z.uuid().optional(),
+    /** A file in the aircraft's images folder. Cockpit entries and other views can use the same file. */
     image,
+    /** Only this part of the file is shown. Regions are fractions of the part. */
+    crop: cropSchema.optional(),
+    /** The size in pixels of what is shown. */
     width: z.int().min(1).max(50_000),
     height: z.int().min(1).max(50_000),
     regions: z.array(region).max(1000),
@@ -28,7 +34,7 @@ function viewSchema<Id extends z.ZodType<string>, Image extends z.ZodType<string
 }
 
 const file = /^[0-9a-f-]{36}\.(png|jpg|webp)$/
-const viewsSchema = z.array(viewSchema(z.uuid(), z.string().regex(file))).max(50)
+const viewsSchema = z.array(viewSchema(z.uuid(), z.string().regex(file))).max(1000)
 
 /** `aircraft/<id>/cockpit-views.json`: the pictures of the virtual cockpit, in order. */
 export const cockpitViewsFileSchema = z.strictObject({ schemaVersion: z.literal(SCHEMA_VERSION), views: viewsSchema })
@@ -40,7 +46,7 @@ export const saveCockpitViewsSchema = z.strictObject({
   views: z.array(viewSchema(
     z.string().regex(/^(new-\d+|[0-9a-f-]{36})$/),
     z.string().regex(/^(new-\d+|[0-9a-f-]{36}\.(png|jpg|webp))$/),
-  )).max(50),
+  )).max(1000),
   uploads: z.array(z.strictObject({ id: z.string().regex(/^new-\d+$/), content: z.base64() })).max(50),
 })
 

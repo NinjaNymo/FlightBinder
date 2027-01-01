@@ -29,7 +29,7 @@ type Props = {
   onSaved: (procedure: SavedProcedure) => void
   onClose: (stepId?: string) => void
 }
-type Creating = { start: Pick<CockpitEntry, 'name' | 'kind'>; finish: (entry?: SavedCockpitEntry) => void }
+type Creating = { start: Pick<CockpitEntry, 'name'>; finish: (entry?: SavedCockpitEntry) => void }
 
 const toDraft = ({ name, sections }: SavedProcedure): Procedure => ({ name, sections })
 
@@ -67,8 +67,8 @@ export function ProcedureEditor({ aircraftId, saved, startStep, content, data, h
     aircraftId,
     actions: data?.actions ?? [],
     content: known,
-    create: (kind, name) => new Promise((resolve) => setCreating({
-      start: { kind, name },
+    create: (name) => new Promise((resolve) => setCreating({
+      start: { name },
       finish: (entry) => {
         setCreating(undefined)
         if (entry) setAdded((current) => [...current, entry])

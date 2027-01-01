@@ -4,7 +4,7 @@ import { bindingsSchema, importPreviewSchema, type ImportRequest } from '../shar
 import { hardwareDeviceSchema, hardwareListSchema, type HardwareDevice, type SaveHardware } from '../shared/hardware.ts'
 import {
   cockpitEntrySchema, contentSchema, procedureSchema,
-  type CockpitEntry, type Procedure, type SaveAction, type Upload,
+  type Procedure, type SaveAction, type SaveCockpit, type Upload,
 } from '../shared/procedures.ts'
 import { statusSchema } from '../shared/status.ts'
 
@@ -61,7 +61,7 @@ export const api = {
   content: async (aircraft: string) => contentSchema.parse(await request(`/api/aircraft/${aircraft}/content`)),
   saveProcedure: async (aircraft: string, id: string | undefined, body: { version?: string; procedure: Procedure; uploads: Upload[] }) =>
     procedureSchema.parse(await request(`/api/aircraft/${aircraft}/procedures${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
-  saveCockpit: async (aircraft: string, id: string | undefined, body: { version?: string; entry: CockpitEntry; uploads: Upload[] }) =>
+  saveCockpit: async (aircraft: string, id: string | undefined, body: SaveCockpit) =>
     cockpitEntrySchema.parse(await request(`/api/aircraft/${aircraft}/cockpit${id ? `/${id}` : ''}`, id ? 'PUT' : 'POST', body)),
   saveCockpitViews: async (aircraft: string, body: SaveCockpitViews) =>
     cockpitViewsSchema.parse(await request(`/api/aircraft/${aircraft}/cockpit-views`, 'PUT', body)),

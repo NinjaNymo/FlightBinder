@@ -1,21 +1,23 @@
-import { MapPin, Trash2 } from 'lucide-react'
+import { Layers, MapPin, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { marksMessages, marksOn, marksProblem, type MarksProblem } from '../../cockpit/marks.ts'
+import { detailOf, trailFrom } from '../../cockpit/panels.ts'
 import { chosenPicture, closeUpsOf, firstPicture, stateOf, type CloseUp } from '../../cockpit/pictures.ts'
 import { viewsOf } from '../../cockpit/regions.ts'
-import { actionsMentioning, cockpitKinds, expectedState, lostParts, resolveReference, usesOf } from '../../procedures/document.ts'
-import type { CockpitView as View } from '../../shared/cockpit-views.ts'
+import { actionsMentioning, expectedState, lostParts, resolveReference, usesOf } from '../../procedures/document.ts'
+import type { CockpitView } from '../../shared/cockpit-views.ts'
 import type { Action, Bindings } from '../../shared/dcs.ts'
 import type { Content, Reference, SavedCockpitEntry } from '../../shared/procedures.ts'
 import { api, messageOf } from '../api.ts'
 import { formatRoute } from '../navigation.ts'
 import { savedPictureUrl } from '../pictures.ts'
 import { CloseUpPicture } from './CloseUp.tsx'
-import { CockpitView } from './CockpitView.tsx'
 import { Alternatives } from './Combo.tsx'
 import { DetailPanel } from './DetailPanel.tsx'
 import { EntryDialog } from './EntryDialog.tsx'
 import { Notice } from './Notice.tsx'
+import { PanelDialog } from './PanelDialog.tsx'
+import { trailText } from './PanelTrail.tsx'
 import { PictureList } from './Pictures.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
@@ -66,16 +68,21 @@ type Props = {
   bindings?: Bindings
   /** The mention that opened the details, with what its step asks for. */
   mention?: Reference
-  /** Shows the entry in a view. Without it, the view opens in a window above the current page. */
-  onShowInCockpit?: (view: string) => void
+  /** Shows the entry in a view, reached through the views in `via`. Without it, the view opens in a window above the current page. */
+  onShowInCockpit?: (view: string, via: string[]) => void
+  /** Opens the entry's detailed view. Without it, the view opens in a window too. */
+  onExplore?: (view: string) => void
+  /** The view that is open beside the details, after the views that led to it. */
+  shownTrail?: CockpitView[]
   /** The action whose description opened the details. */
   from?: { action: Action; back: () => void }
   onClose: () => void
 }
 
-export function CockpitDetails({ aircraftId, entry, content, bindings, mention, onShowInCockpit, from, onClose }: Props) {
+export function CockpitDetails({ aircraftId, entry, content, bindings, mention, onShowInCockpit, onExplore, shownTrail = [], from, onClose }: Props) {
   const [dialog, setDialog] = useState<'edit' | 'remove' | { view: string }>()
   const views = content.cockpitViews?.views ?? []
+  const detail = detailOf(entry.id, views)
   const closeUps = closeUpsOf(entry.id, views)
   const uses = usesOf('cockpit', entry.id, content.procedures)
   const target = mention && resolveReference(mention, [], content)
@@ -101,11 +108,13 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
     ? <button type="button" onClick={from.back} className="cursor-pointer text-left text-accent underline">{name}</button>
     : <a href={formatRoute({ section: 'actions', aircraftId, actionId: id })} className="text-accent underline">{name}</a>)
 
-  const show = (view: string) => (onShowInCockpit ? onShowInCockpit(view) : setDialog({ view }))
+  const wayTo = (view: CockpitView) => trailFrom(shownTrail, view, views)
+  const show = (view: CockpitView) => (onShowInCockpit ? onShowInCockpit(view.id, wayTo(view).slice(0, -1).map(({ id }) => id)) : setDialog({ view: view.id }))
   const closeUp = (item: CloseUp) => (
     <div key={item.region.id}>
       <CloseUpPicture aircraftId={aircraftId} name={entry.name} closeUp={item} marks={marksOn({ closeUp: item }, marks)} />
-      <Button variant="outline" className="mt-2 h-8" aria-label={`Show in cockpit, ${item.view.name}`} onClick={() => show(item.view.id)}><MapPin aria-hidden="true" />Show in cockpit</Button>
+      {item.view.entry && <p className="mt-1 text-sm break-words text-muted">In {trailText(wayTo(item.view))}</p>}
+      <Button variant="outline" className="mt-2 h-8" aria-label={`Show in cockpit, ${item.view.name}`} onClick={() => show(item.view)}><MapPin aria-hidden="true" />Show in cockpit</Button>
     </div>
   )
   const tab = 'max-w-full cursor-pointer rounded border border-line px-2.5 py-1 break-words text-muted hover:bg-raised aria-pressed:border-accent aria-pressed:bg-raised aria-pressed:text-ink'
@@ -113,13 +122,16 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
     <DetailPanel
       label="Cockpit details"
       title={entry.name}
-      subtitle={<p className="text-sm break-words text-muted">{cockpitKinds[entry.kind]}{entry.location && ` · ${entry.location}`}</p>}
+      subtitle={entry.location && <p className="text-sm break-words text-muted">{entry.location}</p>}
       edit={{ label: 'Edit entry', open: () => setDialog('edit') }}
       onClose={onClose}
       back={from && { name: from.action.alias || from.action.name.trim(), go: from.back }}
       metadata={<Button variant="outline" className="h-8" onClick={() => setDialog('remove')}><Trash2 aria-hidden="true" />Delete entry</Button>}
     >
       {mention && <ExpectedState state={expectedState(mention, target)} lost={lostParts(mention, target)} marks={marks && { problem: marksProblem(mention, target) }} place={place} />}
+      {detail && detail.id !== shownTrail.at(-1)?.id && (
+        <Button variant="outline" className="h-8 self-start" onClick={() => (onExplore ? onExplore(detail.id) : setDialog({ view: detail.id }))}><Layers aria-hidden="true" />Explore panel</Button>
+      )}
       {entry.description && <p className="text-sm break-words whitespace-pre-wrap">{entry.description}</p>}
       {entry.states.length > 0 && (
         <DetailPart title="States">
@@ -157,31 +169,13 @@ export function CockpitDetails({ aircraftId, entry, content, bindings, mention, 
       {mentioning.length > 0 && <DetailPart title="Mentioned in actions"><ul className="space-y-1 text-sm">{mentioning.map((action) => <li key={action.id}>{actionLink(action)}</li>)}</ul></DetailPart>}
 
       {dialog === 'edit' && <EntryDialog aircraftId={aircraftId} content={content} bindings={bindings} entry={entry} onClose={() => setDialog(undefined)} onSaved={() => setDialog(undefined)} />}
-      {dialog === 'remove' && <DeleteEntry aircraftId={aircraftId} entry={entry} uses={uses.map(({ procedure }) => procedure.name)} actions={mentioning.map(({ alias, name }) => alias || name.trim())} places={viewsOf(entry.id, views).map(({ name }) => name)} onClose={() => setDialog(undefined)} onDeleted={from?.back ?? onClose} />}
-      {typeof dialog === 'object' && <PlaceDialog aircraftId={aircraftId} entry={entry} views={viewsOf(entry.id, views)} start={dialog.view} onClose={() => setDialog(undefined)} />}
+      {dialog === 'remove' && <DeleteEntry aircraftId={aircraftId} entry={entry} uses={uses.map(({ procedure }) => procedure.name)} actions={mentioning.map(({ alias, name }) => alias || name.trim())} places={viewsOf(entry.id, views).map(({ name }) => name)} detail={detail?.name} onClose={() => setDialog(undefined)} onDeleted={from?.back ?? onClose} />}
+      {typeof dialog === 'object' && <PanelDialog aircraftId={aircraftId} entry={entry} content={content} bindings={bindings} start={dialog.view} onClose={() => setDialog(undefined)} />}
     </DetailPanel>
   )
 }
 
-/** Locates an entry without leaving the current page, so a procedure keeps its position. */
-function PlaceDialog({ aircraftId, entry, views, start, onClose }: { aircraftId: string; entry: SavedCockpitEntry; views: View[]; start: string; onClose: () => void }) {
-  const [viewId, setViewId] = useState(start)
-  const view = views.find(({ id }) => id === viewId) ?? views[0]
-  return (
-    <Dialog title={`${entry.name} in the cockpit`} size="full" onClose={onClose}>
-      {views.length > 1 && (
-        <div role="group" aria-label="Views" className="mb-3 flex flex-wrap gap-1 text-sm">
-          {views.map(({ id, name }) => <button key={id} type="button" aria-pressed={id === view?.id} onClick={() => setViewId(id)} className="cursor-pointer rounded px-3 py-1 text-muted aria-pressed:bg-raised aria-pressed:text-ink">{name}</button>)}
-        </div>
-      )}
-      <div className="h-[calc(96dvh-11rem)]">
-        {view && <CockpitView key={view.id} view={view} image={`/api/aircraft/${aircraftId}/images/${view.image}`} entries={[entry]} selected={entry.id} onSelect={() => {}} />}
-      </div>
-    </Dialog>
-  )
-}
-
-function DeleteEntry({ aircraftId, entry, uses, actions, places, onClose, onDeleted }: { aircraftId: string; entry: SavedCockpitEntry; uses: string[]; actions: string[]; places: string[]; onClose: () => void; onDeleted: () => void }) {
+function DeleteEntry({ aircraftId, entry, uses, actions, places, detail, onClose, onDeleted }: { aircraftId: string; entry: SavedCockpitEntry; uses: string[]; actions: string[]; places: string[]; detail?: string; onClose: () => void; onDeleted: () => void }) {
   const [problem, setProblem] = useState<string>()
   return (
     <Dialog title="Delete entry?" onClose={onClose}>
@@ -190,6 +184,7 @@ function DeleteEntry({ aircraftId, entry, uses, actions, places, onClose, onDele
         {uses.length > 0 && <p className="mt-2">It is used in {uses.join(', ')}. Those steps keep the name but mark it as no longer available.</p>}
         {actions.length > 0 && <p className="mt-2">It is mentioned in the description of {actions.join(', ')}. The text stays, but marks it as no longer available.</p>}
         {places.length > 0 && <p className="mt-2">It is marked in {places.join(', ')}. Those regions stay, so you can link them to another entry.</p>}
+        {detail && <p className="mt-2">Its detailed view “{detail}” stays with everything marked on it, at the top level of the virtual cockpit.</p>}
       </Notice>
       {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
       <div className="mt-6 flex justify-end gap-2">

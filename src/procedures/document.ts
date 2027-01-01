@@ -99,7 +99,8 @@ export const actionsMentioning = (actions: Action[], matches: (reference: Refere
 export type Target = {
   name: string
   fullName?: string
-  type: string
+  /** Says what it is, where that is not clear. Absent for cockpit entries. */
+  type?: string
   images: Picture[]
   states: State[]
   /** The default picture of a cockpit entry. */
@@ -108,15 +109,12 @@ export type Target = {
   closeUps?: CloseUp[]
 }
 
-export const cockpitKinds = { control: 'Switch or control', instrument: 'Instrument or gauge', indicator: 'Light or indicator', display: 'Display', other: 'Other' } as const
-
 /** The item a mention points to, or undefined if it is no longer available. */
 export function resolveReference(reference: Pick<Reference, 'kind' | 'id'>, actions: Action[], content: Pick<Content, 'cockpit' | 'actionImages' | 'cockpitViews'>): Target | undefined {
   if (reference.kind === 'cockpit') {
     const entry = content.cockpit.find(({ id }) => id === reference.id)
     return entry && {
       name: entry.name,
-      type: cockpitKinds[entry.kind],
       images: entry.images,
       states: entry.states,
       picture: entry.picture,

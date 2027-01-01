@@ -4,7 +4,7 @@ Aircraft learning and control reference for DCS World.
 
 FlightBinder is a self-hosted web app for your control bindings and personal flight procedures. It runs in one Docker container on your own network, without accounts or internet access.
 
-**Status:** early development. Version 0.5.0-m4.4 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
+**Status:** early development. Version 0.5.0-m4.5 lets you import DCS control exports, mark your controls on pictures of your own hardware, look up bindings in both directions, build a virtual cockpit from your own screenshots, and write step-by-step procedures that always show your current bindings. See [ROADMAP.md](ROADMAP.md).
 
 ## Install on Unraid
 
@@ -16,7 +16,7 @@ You need the server's LAN address. The examples use `192.168.1.50`.
    | Field | Value |
    | --- | --- |
    | Name | `FlightBinder` |
-   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.4` |
+   | Repository | `ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.5` |
    | Network Type | `Bridge` |
    | WebUI | `http://[IP]:[PORT:8765]` |
 
@@ -51,7 +51,7 @@ docker run -d --name flightbinder \
   -p 192.168.1.50:8765:8765 \
   -v /path/to/flightbinder:/data \
   -e FLIGHTBINDER_ALLOWED_HOSTS=192.168.1.50:8765 \
-  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.4
+  ghcr.io/ninjanymo/flightbinder:v0.5.0-m4.5
 ```
 
 ## Network access
@@ -115,13 +115,23 @@ Open **Procedures → Create procedure** and write one step per line. Press Ente
 
 ## Build your cockpit reference
 
-**Cockpit Reference** holds your own switches, instruments and lights. **Reference list** shows them by type, and **Virtual cockpit** shows them on your own screenshots.
+**Cockpit Reference** holds your own switches, instruments, lights and panels. **Reference list** shows them in alphabetical order, and **Virtual cockpit** shows them on your own screenshots.
 
 1. Open **Cockpit Reference → Virtual cockpit** and add one or more screenshots, such as one for each panel.
 2. Drag around an item to mark it, or click to repeat the last size.
 3. Choose its entry, or type a new name to create one. A new entry is saved right away. The regions are saved with **Save cockpit**.
 
 Select an item to see its details. The pencil opens its editor, where you can add a description, pictures, related actions and named states, such as ON and OFF. Everything except the name is optional. Each marked region also gives the item a close-up, so you do not need to crop pictures yourself.
+
+### Panels inside panels
+
+Any item can have a detailed view with its own regions, such as a radio with its knobs. The radio stays an ordinary item, and so does every knob.
+
+1. Edit the item and open **Detailed view**. Use its region in the cockpit, one of its pictures, a new upload, or a view you already have. Pictures are never copied or changed. You can also select a region in **Edit cockpit** and choose **Add detailed view**.
+2. Save, then select **Explore panel** in the item's details. To mark what is inside, select **Edit cockpit** in the virtual cockpit, or **Edit panel** if the panel opened in a window above a procedure or action. Items inside can have detailed views too.
+3. Double-click an item with a layers symbol to open its detailed view. The path above the picture leads back up, and **Also in** shows other places that contain the same panel.
+
+**Unlink**, or **Move to top level** in the cockpit editor, keeps a detailed view as an ordinary view. If you delete an item, its detailed view moves to the top level as well. A detailed view made from a region keeps showing the original screenshot, even if you replace the picture it came from.
 
 ## Your content
 
@@ -145,6 +155,7 @@ Everything you create is stored as readable files in the folder mapped to `/data
 | A mention is underlined in orange | The item, or the state or picture chosen for the mention, was removed or replaced. Edit the step or description and select the mention to see which, then choose another. |
 | "The marks for this mention are on another picture" | You chose another picture after drawing. Select **Use the marked picture** to go back, or **Clear marks** to draw on the new one. |
 | "The cockpit picture was replaced after the marks …" | The marks no longer fit the new screenshot. Select **Clear marks**, then draw them again. |
+| An item is missing when you link a region | In a detailed view, items that contain that view are not listed, because a panel cannot contain itself. |
 | The page does not open | Check that the container is running and read its log in Unraid. |
 | The image cannot be downloaded | Check the version in **Repository** and that the server has internet access. |
 

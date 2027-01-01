@@ -164,6 +164,149 @@ test('refuses stale, repeated, missing and damaged cockpit views without changes
   expect(await readFile(at('cockpit-views.json'), 'utf8')).toBe('{ damaged')
 })
 
+/** An entry named Receiver that is marked in a view named Front. */
+async function withReceiver() {
+  const receiver = await saveCockpit(library, aircraft, undefined, { entry: entry('Receiver'), uploads: [] })
+  const { version: none } = (await getContent(library, aircraft)).cockpitViews!
+  const saved = await saveCockpitViews(library, aircraft, { version: none, views: [view(1, 'Front', [region('new-3', { entry: receiver.id })])], uploads: [upload('new-2')] })
+  return { receiver, front: saved.views[0]!, seen: saved.version }
+}
+const viewsNow = async () => (await getContent(library, aircraft)).cockpitViews!
+type Detail = NonNullable<Parameters<typeof saveCockpit>[3]['detail']>
+
+test('a detailed view from a region shares the file and survives a replaced picture', async () => {
+  const { receiver, front, seen } = await withReceiver()
+  const { id, version, ...rest } = receiver
+  const { kind } = await saveCockpit(library, aircraft, id, { version, entry: rest, uploads: [], detail: { version: seen, next: { region: front.regions[0]!.id } } })
+  expect(kind).toBe('control')
+  const { version: viewsVersion, views } = await viewsNow()
+  const [first, detail] = views
+  expect(first).toEqual(front)
+  expect(detail).toMatchObject({ name: 'Receiver', entry: id, image: front.image, width: 90, height: 20, crop: { x: 0.1, y: 0.2, width: 0.3, height: 0.1 }, regions: [] })
+  expect(await readdir(at('images'))).toEqual([front.image])
+
+  const replaced = await saveCockpitViews(library, aircraft, { version: viewsVersion, views: [{ ...first!, image: 'new-1' }, detail!], uploads: [upload('new-1', 30)] })
+  expect(replaced.views[1]).toEqual(detail)
+  expect((await readFile(at('images', front.image))).equals(png(20, 20))).toBe(true)
+  // Once nothing shows the old picture, it is deleted.
+  await saveCockpitViews(library, aircraft, { version: replaced.version, views: [replaced.views[0]!], uploads: [] })
+  expect(await readdir(at('images'))).toEqual([replaced.views[0]!.image])
+})
+
+test('a picture used by a detailed view is kept until neither the entry nor a view needs it', async () => {
+  const states = [{ id: 'new-1', name: 'ON', description: '', images: [picture('new-2')] }]
+  const { version: none } = await viewsNow()
+  // The picture is uploaded and used in the same save.
+  const saved = await saveCockpit(library, aircraft, undefined, { entry: entry('Radio', { images: [picture('new-3')], states }), uploads: [upload('new-2'), upload('new-3', 30)], detail: { version: none, next: { picture: 'new-2' } } })
+  const { file } = saved.states[0]!.images[0]!
+  const before = await viewsNow()
+  expect(before.views).toMatchObject([{ name: 'Radio', entry: saved.id, image: file, width: 300, height: 200 }])
+  expect(before.views[0]).not.toHaveProperty('crop')
+  expect(await readdir(at('images'))).toHaveLength(2)
+
+  const { id, version, ...rest } = saved
+  const next = await saveCockpit(library, aircraft, id, { version, entry: { ...rest, images: [], states: [] }, uploads: [] })
+  expect(await readdir(at('images'))).toEqual([file])
+  // Without its entry, the view is at the top level and can be linked again.
+  await removeItem(library, aircraft, 'cockpit', id, next.version)
+  const orphan = await viewsNow()
+  expect(orphan.views[0]).not.toHaveProperty('entry')
+  expect(await readdir(at('images'))).toEqual([file])
+  const other = await saveCockpit(library, aircraft, undefined, { entry: entry('Other'), uploads: [], detail: { version: orphan.version, next: { link: orphan.views[0]!.id } } })
+  const linked = await viewsNow()
+  expect(linked.views).toMatchObject([{ id: orphan.views[0]!.id, entry: other.id }])
+  await saveCockpit(library, aircraft, other.id, { version: other.version, entry: entry('Other'), uploads: [], detail: { version: linked.version, previous: orphan.views[0]!.id, old: 'delete' } })
+  expect((await viewsNow()).views).toEqual([])
+  expect(await readdir(at('images'))).toEqual([])
+})
+
+test('a view never deletes a picture that an entry shows, and an unreadable file keeps every picture', async () => {
+  const saved = await saveCockpit(library, aircraft, undefined, { entry: entry('Radio', { images: [picture('new-1')] }), uploads: [upload('new-1')], detail: { version: (await viewsNow()).version, next: { picture: 'new-1' } } })
+  const first = await viewsNow()
+  const gone = await saveCockpitViews(library, aircraft, { version: first.version, views: [], uploads: [] })
+  expect(await readdir(at('images'))).toEqual([saved.images[0]!.file])
+
+  const { version } = await saveCockpitViews(library, aircraft, { version: gone.version, views: [view(1, 'Front')], uploads: [upload('new-2', 30)] })
+  await writeFile(at('cockpit', `${saved.id}.json`), '{ damaged')
+  await saveCockpitViews(library, aircraft, { version, views: [], uploads: [] })
+  expect(await readdir(at('images'))).toHaveLength(2)
+})
+
+test('unlinking keeps the view, and a second detailed view or an upload can take its place', async () => {
+  const { receiver, front } = await withReceiver()
+  const { id, version, ...rest } = receiver
+  const save = async (from: string, detail: Omit<Detail, 'version'>, uploads = [] as ReturnType<typeof upload>[]) =>
+    saveCockpit(library, aircraft, id, { version: from, entry: rest, uploads, detail: { version: (await viewsNow()).version, ...detail } })
+  const first = await save(version, { next: { upload: 'new-9', width: 40, height: 40 } }, [upload('new-9', 40)])
+  const [, detail] = (await viewsNow()).views
+  expect(detail).toMatchObject({ entry: id, width: 40, regions: [] })
+  await save(first.version, { previous: detail!.id, old: 'keep', next: { region: front.regions[0]!.id } })
+  const { views } = await viewsNow()
+  expect(views.map(({ name, entry: owner }) => [name, owner])).toEqual([['Front', undefined], ['Receiver', undefined], ['Receiver 2', id]])
+  expect(await readdir(at('images'))).toHaveLength(2)
+})
+
+test('refuses cycles, shared ownership and outdated choices without changes', async () => {
+  const { receiver, front, seen } = await withReceiver()
+  const { id, version, ...rest } = receiver
+  const saved = await saveCockpit(library, aircraft, id, { version, entry: rest, uploads: [], detail: { version: seen, next: { region: front.regions[0]!.id } } })
+  const volume = await saveCockpit(library, aircraft, undefined, { entry: entry('Volume'), uploads: [] })
+  const { version: old, views } = await viewsNow()
+  const nested = await saveCockpitViews(library, aircraft, {
+    version: old, uploads: [],
+    views: [views[0]!, { ...views[1]!, regions: [region('new-1', { entry: volume.id })] }, { ...view(5, 'Volume'), image: front.image, entry: volume.id }],
+  })
+  const [first, second, third] = nested.views
+  const before = await folder.snapshot()
+  const save = (changed: CockpitView[]) => saveCockpitViews(library, aircraft, { version: nested.version, views: changed, uploads: [] })
+  const detail = (input: Omit<Detail, 'version'>) => saveCockpit(library, aircraft, id, { version: saved.version, entry: rest, uploads: [], detail: { version: nested.version, ...input } })
+
+  await expect(save([first!, { ...second!, regions: [region('new-1', { entry: id })] }, third!])).rejects.toMatchObject({ status: 422, code: 'cycle' })
+  await expect(save([first!, second!, { ...third!, regions: [region('new-1', { entry: id })] }])).rejects.toMatchObject({ code: 'cycle' })
+  await expect(save([first!, second!, { ...third!, entry: id }])).rejects.toMatchObject({ code: 'invalid' })
+  // The only top level view already contains the receiver.
+  await expect(detail({ previous: second!.id, next: { link: first!.id } })).rejects.toMatchObject({ code: 'cycle' })
+  await expect(detail({ previous: second!.id, next: { link: third!.id } })).rejects.toMatchObject({ code: 'invalid' })
+  await expect(detail({ next: { region: first!.regions[0]!.id } })).rejects.toMatchObject({ status: 409, code: 'stale' })
+  await expect(detail({ previous: second!.id, next: { region: aircraft } })).rejects.toMatchObject({ code: 'invalid' })
+  await expect(detail({ previous: second!.id, next: { picture: aircraft } })).rejects.toMatchObject({ code: 'missing-image' })
+  expect(await folder.snapshot()).toEqual(before)
+  expect((await getContent(await openLibrary(folder.dir), aircraft)).cockpitViews).toEqual(nested)
+})
+
+test('a detailed view chosen before the cockpit changed is refused, but ordinary entry edits are not', async () => {
+  const { receiver, front, seen } = await withReceiver()
+  const { id, version, ...rest } = receiver
+  const source = { region: front.regions[0]!.id }
+  const saved = await saveCockpit(library, aircraft, id, { version, entry: rest, uploads: [], detail: { version: seen, next: source } })
+  const opened = await viewsNow()
+  const [first, panel] = opened.views
+  const choose = (detail: Detail) => saveCockpit(library, aircraft, id, { version: saved.version, entry: { ...rest, description: 'Changed' }, uploads: [], detail })
+
+  // Somebody else marks two controls in the same detailed view.
+  const marked = await saveCockpitViews(library, aircraft, { version: opened.version, views: [first!, { ...panel!, regions: [region('new-1'), region('new-2')] }], uploads: [] })
+  let before = await folder.snapshot()
+  const seenBefore = { version: opened.version, previous: panel!.id }
+  await expect(choose({ ...seenBefore, old: 'delete' })).rejects.toMatchObject({ status: 409, code: 'stale' })
+  await expect(choose({ ...seenBefore, old: 'keep' })).rejects.toMatchObject({ code: 'stale' })
+  await expect(choose({ ...seenBefore, old: 'delete', next: source })).rejects.toMatchObject({ code: 'stale' })
+  expect(await folder.snapshot()).toEqual(before)
+
+  // The chosen region keeps its identifier, but shows another part of the picture.
+  const moved = { ...first!, regions: [{ ...first!.regions[0]!, x: 0.5 }] }
+  const latest = await saveCockpitViews(library, aircraft, { version: marked.version, views: [moved, marked.views[1]!], uploads: [] })
+  before = await folder.snapshot()
+  await expect(choose({ version: marked.version, previous: panel!.id, old: 'keep', next: source })).rejects.toMatchObject({ code: 'stale' })
+  expect(await folder.snapshot()).toEqual(before)
+
+  const edited = await saveCockpit(library, aircraft, id, { version: saved.version, entry: { ...rest, description: 'Changed' }, uploads: [] })
+  expect(edited.description).toBe('Changed')
+  expect(await viewsNow()).toEqual(latest)
+  // After seeing the newest version, the same choice is accepted.
+  await saveCockpit(library, aircraft, id, { version: edited.version, entry: rest, uploads: [], detail: { version: latest.version, previous: panel!.id, old: 'delete' } })
+  expect((await viewsNow()).views).toEqual([latest.views[0]])
+})
+
 test('reports a damaged file and keeps the rest available', async () => {
   const saved = await saveProcedure(library, aircraft, undefined, { procedure: procedure('One', 'A'), uploads: [] })
   await saveCockpit(library, aircraft, undefined, { entry: entry('Switch'), uploads: [] })

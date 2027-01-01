@@ -58,12 +58,11 @@ export function resizeArea<T extends Area>(area: T, dx: number, dy: number, pict
 export const reshapeArea = <T extends Area>(area: T, shape: RegionShape, picture: Size): T =>
   ({ ...area, ...areaAround(shape, { x: area.x + area.width / 2, y: area.y + area.height / 2 }, area, picture) })
 
-/** Regions keep their relative place on a replaced picture. Circles are made round again for its proportions. */
-export const replacePicture = (view: CockpitView, picture: Size & { image: string }): CockpitView => ({
-  ...view,
-  ...picture,
-  regions: view.regions.map((region) => (region.shape === 'circle' ? reshapeArea(region, 'circle', picture) : region)),
-})
+/** Regions keep their relative place on a replaced picture. Circles are made round again for its proportions. The whole new picture is shown. */
+export function replacePicture(view: CockpitView, picture: Size & { image: string }): CockpitView {
+  const { crop: _, ...rest } = view
+  return { ...rest, ...picture, regions: view.regions.map((region) => (region.shape === 'circle' ? reshapeArea(region, 'circle', picture) : region)) }
+}
 
 /** The views that show an entry, in order. */
 export const viewsOf = <T extends { regions: Pick<Region, 'entry'>[] }>(entry: string, views: T[]): T[] =>

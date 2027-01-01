@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { intoArea } from '../../cockpit/marks.ts'
+import { inFile } from '../../cockpit/panels.ts'
 import { closeUpArea, type CloseUp } from '../../cockpit/pictures.ts'
 import type { Annotation } from '../../shared/procedures.ts'
-import { regionStyle } from './CockpitView.tsx'
+import { partStyle, regionStyle } from './CockpitView.tsx'
 import { MentionMarks } from './Pictures.tsx'
 import { Dialog } from './ui/dialog.tsx'
 
@@ -24,7 +25,7 @@ export function CropContent({ aircraftId, closeUp, alt }: { aircraftId: string; 
         alt={alt}
         draggable={false}
         className="absolute max-w-none"
-        style={{ width: `${100 / area.width}%`, height: `${100 / area.height}%`, left: `${(-area.x / area.width) * 100}%`, top: `${(-area.y / area.height) * 100}%` }}
+        style={partStyle(inFile(area, view.crop))}
       />
       <span aria-hidden="true" className="pointer-events-none absolute border-2 border-highlight" style={regionStyle(outline)} />
     </span>

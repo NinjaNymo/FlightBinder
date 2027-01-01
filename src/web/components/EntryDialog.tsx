@@ -1,13 +1,14 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { allPictures, clearLostDefaults, closeUpsOf, type CloseUp, type State } from '../../cockpit/pictures.ts'
-import { actionsMentioning, cockpitKinds, usesOfState } from '../../procedures/document.ts'
+import { actionsMentioning, usesOfState } from '../../procedures/document.ts'
 import type { Bindings } from '../../shared/dcs.ts'
 import type { CockpitEntry, Content, Picture, SavedCockpitEntry } from '../../shared/procedures.ts'
-import { api, ApiError, messageOf } from '../api.ts'
+import { api, ApiError, messageOf, SAVED } from '../api.ts'
 import { usePictureDrafts, type PictureDrafts } from '../pictures.ts'
 import { Footer } from './CategoryDialogs.tsx'
 import { CloseUpPicture } from './CloseUp.tsx'
+import { DetailedViewTab, type DetailDraft } from './DetailedViewTab.tsx'
 import { Notice } from './Notice.tsx'
 import { PictureListEditor } from './Pictures.tsx'
 import { PictureSelect } from './PictureSelect.tsx'
@@ -15,10 +16,10 @@ import { ReferenceSearch } from './ReferenceSearch.tsx'
 import { Button } from './ui/button.tsx'
 import { Dialog } from './ui/dialog.tsx'
 import { Tabs } from './ui/tabs.tsx'
+import { ViewEditorDialog } from './ViewEditorDialog.tsx'
 
 const field = 'mt-1 w-full rounded border border-line bg-canvas px-3 py-2 font-normal'
-const kinds = Object.keys(cockpitKinds) as CockpitEntry['kind'][]
-const empty: CockpitEntry = { name: '', kind: 'control', location: '', description: '', images: [], actions: [], states: [] }
+const empty: CockpitEntry = { name: '', location: '', description: '', images: [], actions: [], states: [] }
 const toDraft = ({ id: _, version: __, ...rest }: SavedCockpitEntry): CockpitEntry => rest
 
 type Props = {
@@ -26,21 +27,27 @@ type Props = {
   content: Content
   bindings?: Bindings
   entry?: SavedCockpitEntry
-  start?: Pick<CockpitEntry, 'name' | 'kind'>
+  start?: Pick<CockpitEntry, 'name'>
   /** Explains how saving the entry relates to other unsaved work. */
   note?: string
+  /** Inside the cockpit editor, which adds detailed views itself. Changing the views here would make its unsaved regions outdated. */
+  inCockpitEditor?: boolean
   onClose: () => void
   onSaved: (entry: SavedCockpitEntry) => void
 }
 
 /** Creates or edits a cockpit entry. All tabs are saved together or not at all. */
-export function EntryDialog({ aircraftId, content, bindings, entry, start, note, onClose, onSaved }: Props) {
+export function EntryDialog({ aircraftId, content, bindings, entry, start, note, inCockpitEditor = false, onClose, onSaved }: Props) {
   // What was opened, so a change saved elsewhere is always detected.
   const [version, setVersion] = useState(entry?.version)
   const [base, setBase] = useState<CockpitEntry>(() => (entry ? toDraft(entry) : { ...empty, ...start }))
   const [draft, setDraft] = useState(base)
+  const [detailDraft, setDetailDraft] = useState<DetailDraft>()
+  const [editingView, setEditingView] = useState<string>()
   const [picking, setPicking] = useState(false)
   const [conflict, setConflict] = useState(false)
+  /** The cockpit changed after a detailed view was chosen, so the choice was cleared. */
+  const [outdated, setOutdated] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [saving, setSaving] = useState(false)
   const [problem, setProblem] = useState<string>()
@@ -55,7 +62,11 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
     if (opener instanceof HTMLElement && (!document.activeElement || document.activeElement === document.body)) opener.focus()
   }), [opener])
 
-  const changed = JSON.stringify(draft) !== JSON.stringify(base)
+  // A picture chosen for the detailed view may have been removed from the entry again.
+  const source = detailDraft?.next
+  const lostSource = !!source && 'picture' in source && !allPictures(draft).some(({ id }) => id === source.picture)
+  const detail: DetailDraft | undefined = lostSource ? detailDraft?.old && { version: detailDraft.version, previous: detailDraft.previous, old: detailDraft.old } : detailDraft
+  const changed = JSON.stringify(draft) !== JSON.stringify(base) || !!detail
   const set = (part: Partial<CockpitEntry>) => setDraft((current) => clearLostDefaults({ ...current, ...part }))
   const setStates = (change: (states: State[]) => State[]) => setDraft((current) => clearLostDefaults({ ...current, states: change(current.states) }))
   const close = () => (changed && !leaving ? setLeaving(true) : onClose())
@@ -78,8 +89,19 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
 
   /** Loads what was saved elsewhere, so the pilot can decide which version to keep. */
   async function compare() {
-    const latest = (await api.content(aircraftId)).cockpit.find(({ id }) => id === entry?.id)
+    const newest = await api.content(aircraftId)
+    // A choice made before the cockpit changed is never repeated, because it could delete what was added since.
+    const viewsChanged = !!detail && newest.cockpitViews?.version !== detail.version
+    if (viewsChanged) {
+      setDetailDraft(undefined)
+      setOutdated(true)
+      // Loads the newest views into the page, so the pilot can choose again.
+      dispatchEvent(new Event(SAVED))
+    }
+    if (!entry) return viewsChanged
+    const latest = newest.cockpit.find(({ id }) => id === entry.id)
     if (!latest) return false
+    if (latest.version === version) return viewsChanged
     // A picture deleted elsewhere no longer has a file, so it cannot be saved again.
     const saved = allPictures(latest)
     const available = (images: Picture[]) => images.filter(({ id }) => id.startsWith('new-') || saved.some((picture) => picture.id === id))
@@ -95,7 +117,10 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
     setSaving(true)
     setProblem(undefined)
     try {
-      onSaved(await api.saveCockpit(aircraftId, entry?.id, { version, entry: draft, uploads: drafts.uploadsFor(allPictures(draft)) }))
+      onSaved(await api.saveCockpit(aircraftId, entry?.id, {
+        version, entry: draft, uploads: drafts.uploadsFor([...allPictures(draft), ...(detail?.upload ? [detail.upload] : [])]),
+        detail: detail && { version: detail.version, previous: detail.previous, old: detail.old, next: detail.next },
+      }))
     } catch (error) {
       const compared = error instanceof ApiError && error.code === 'stale' && (await compare().catch(() => false))
       if (!compared) setProblem(messageOf(error))
@@ -108,13 +133,8 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
     <form className="flex h-full flex-col gap-4 text-sm font-medium" onSubmit={(event) => { event.preventDefault(); void save() }}>
       <div className="grid grid-cols-2 gap-4">
         <label>Name<input autoFocus value={draft.name} maxLength={120} autoComplete="off" onChange={(event) => set({ name: event.target.value })} className={field} /></label>
-        <label>Type
-          <select value={draft.kind} onChange={(event) => set({ kind: event.target.value as CockpitEntry['kind'] })} className={`${field} h-10`}>
-            {kinds.map((kind) => <option key={kind} value={kind}>{cockpitKinds[kind]}</option>)}
-          </select>
-        </label>
+        <label>Location<input value={draft.location} maxLength={300} placeholder="Left console, front" onChange={(event) => set({ location: event.target.value })} className={field} /></label>
       </div>
-      <label>Location<input value={draft.location} maxLength={300} placeholder="Left console, front" onChange={(event) => set({ location: event.target.value })} className={field} /></label>
       <label className="flex min-h-32 flex-1 flex-col">Description
         <textarea value={draft.description} maxLength={20_000} placeholder="What it does, how to use it, or what to look for" onChange={(event) => set({ description: event.target.value })} className={`${field} flex-1 resize-none`} />
       </label>
@@ -140,6 +160,16 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
         />
       )}
     </div>
+  )
+  const attached = [
+    ...draft.images.map((picture, index) => ({ picture, label: picture.caption || picture.state || `picture ${index + 1}` })),
+    ...draft.states.flatMap(({ name, images }) => images.map((picture, index) => ({ picture, label: `${name || 'State'}: ${picture.caption || `picture ${index + 1}`}` }))),
+  ]
+  const detailedView = (
+    <DetailedViewTab
+      aircraftId={aircraftId} entryId={entry?.id} cockpit={content.cockpitViews} closeUps={closeUps ?? []} pictures={attached} drafts={drafts}
+      value={detail} onChange={(value) => { setDetailDraft(value); setOutdated(false) }} onEdit={setEditingView}
+    />
   )
   const actions = (
     <div>
@@ -171,6 +201,13 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
           </Notice>
         </div>
       )}
+      {outdated && (
+        <div className="mb-4">
+          <Notice title="The virtual cockpit was changed somewhere else">
+            <p>Nothing was saved, and your choice for the detailed view was cleared. Your other changes are still here. Open <strong>Detailed view</strong> to see the newest version, and choose again if you still want to.</p>
+          </Notice>
+        </div>
+      )}
       <Tabs
         label="Parts of this entry"
         tall
@@ -178,6 +215,7 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
           { id: 'general', title: 'General', content: general },
           { id: 'pictures', title: 'Pictures', content: pictures },
           { id: 'states', title: 'States', content: <StatesEditor states={draft.states} entryPictures={draft.images} closeUps={content.cockpitViews && (closeUps ?? [])} drafts={drafts} newId={newId} onChange={setStates} /> },
+          ...(inCockpitEditor ? [] : [{ id: 'detail', title: 'Detailed view', content: detailedView }]),
           { id: 'actions', title: 'Related actions', content: actions },
         ]}
       />
@@ -187,6 +225,7 @@ export function EntryDialog({ aircraftId, content, bindings, entry, start, note,
       {missing && (changed || !!entry) && <p className="mt-3 text-sm text-warning">{missing}</p>}
       {problem && <p role="alert" className="mt-3 text-sm text-warning">{problem}</p>}
       <Footer leaving={leaving} canSave={canSave} saveLabel={saving ? 'Saving…' : conflict ? 'Save mine instead' : 'Save entry'} onStay={() => setLeaving(false)} onDiscard={onClose} onCancel={close} onSave={() => void save()} />
+      {editingView && <ViewEditorDialog aircraftId={aircraftId} content={content} bindings={bindings} view={editingView} onClose={() => setEditingView(undefined)} />}
     </Dialog>
   )
 }
