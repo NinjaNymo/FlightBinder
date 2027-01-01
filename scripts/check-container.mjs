@@ -121,7 +121,7 @@ try {
   console.log('PASS  keeps content when the container is replaced')
 
   const files = docker('run', '--rm', '--entrypoint', 'find', image, '/app', '-path', '/app/node_modules', '-prune', '-o', '-type', 'f', '-print').split('\n')
-  const unexpected = files.filter((file) => !/^\/app\/(package(-lock)?\.json|src\/(dcs|server|shared)\/|dist\/web\/)/.test(file))
+  const unexpected = files.filter((file) => !/^\/app\/(package(-lock)?\.json|src\/(dcs|server|shared)\/|src\/cockpit\/(panels|pictures|regions)\.ts$|dist\/web\/)/.test(file))
   assert.deepEqual(unexpected, [], 'unexpected files in the image')
   console.log('PASS  contains only application files')
 } finally {
